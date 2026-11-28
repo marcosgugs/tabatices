@@ -71,7 +71,7 @@ function buildOrderShippedMessage({ customerName, order }: CustomerMessageContex
     `${buildGreeting(customerName)} Seu pedido já está a caminho 📦`,
     ...trackingLines,
     '',
-    `Espero que você goste muito! Quando ele chegar, me marca no Instagram @${storeConfig.instagramHandle} 💚`,
+    `Espero que você goste muito! Quando ele chegar, me diz se chegou tudo certinho e, se quiser, me marca no Instagram @${storeConfig.instagramHandle} 💚`,
   ].join('\n')
 }
 
