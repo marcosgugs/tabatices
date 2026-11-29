@@ -152,7 +152,7 @@ export const products: Product[] = [
     isListed: false,
     price: 59.9,
     image: 'images/torre-eiffel.webp',
-    imageAlt: 'Ilustração da Torre Eiffel sobre um recorte escuro, envolta por nuvens, entre árvores e postes de luz',
+    imageAlt: 'Caderno kraft com ilustração da Torre Eiffel sobre um céu estrelado, envolta por nuvens, entre árvores e postes de luz',
     extraPhotos: [],
     productionDays: 5,
     details: defaultDetails,
