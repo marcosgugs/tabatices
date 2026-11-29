@@ -149,7 +149,7 @@ export const products: Product[] = [
     description:
       'Caderno artesanal com capa kraft e ilustração feita à mão, com a Torre Eiffel diante de um recorte preto, envolta por nuvens e cercada por árvores e postes de luz, em uma composição cheia de detalhes.',
     isInspiredByReference: true,
-    isListed: false,
+    isListed: true,
     price: 59.9,
     image: 'images/torre-eiffel.webp',
     imageAlt: 'Caderno kraft com ilustração da Torre Eiffel sobre um céu estrelado, envolta por nuvens, entre árvores e postes de luz',
