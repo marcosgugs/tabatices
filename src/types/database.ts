@@ -20,7 +20,7 @@ type OrderRow = {
   shipping_fee: number
   payment_method: PaymentMethod | null
   installment_count: number | null
-  tracking_code: string
+  tracking_url: string
   notes: string
   created_at: string
 }

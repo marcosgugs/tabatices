@@ -22,6 +22,7 @@ import IconWhatsapp from '@/components/IconWhatsapp.vue'
 import type { CustomerDraft, PanelOrderDraft } from '@/types/panel'
 
 const orderCodePattern = /^[A-Z0-9-]{3,20}$/
+const trackingUrlPattern = /^https?:\/\/\S+$/i
 const halfCent = 0.005
 
 const route = useRoute()
@@ -42,7 +43,7 @@ const draft = reactive<PanelOrderDraft>({
   items: editedOrder?.items.map((item) => ({ ...item })) ?? [],
   shippingFee: editedOrder?.shippingFee ?? 0,
   payment: editedOrder?.payment ? { ...editedOrder.payment } : null,
-  trackingCode: editedOrder?.trackingCode ?? '',
+  trackingUrl: editedOrder?.trackingUrl ?? '',
   notes: editedOrder?.notes ?? '',
 })
 
@@ -72,6 +73,7 @@ const suggestedUnitPrice = computed(() => {
 
 const canAddItem = computed(() => Number(itemUnitPrice.value) > 0)
 const normalizedCode = computed(() => draft.code.trim().toUpperCase())
+const normalizedTrackingUrl = computed(() => draft.trackingUrl.trim())
 const shippingFeeValue = computed(() => Number(draft.shippingFee) || 0)
 const subtotal = computed(() => calculateSubtotal(draft.items))
 const total = computed(() => subtotal.value + shippingFeeValue.value)
@@ -128,6 +130,7 @@ const pendingRequirement = computed(() => {
   if (!draft.customerId && !newCustomer.value) return 'Escolha o cliente.'
   if (draft.items.length === 0) return 'Adicione pelo menos um item.'
   if (Number(draft.shippingFee) < 0) return 'Confira o valor do frete.'
+  if (normalizedTrackingUrl.value && !trackingUrlPattern.test(normalizedTrackingUrl.value)) return 'Confira o link de rastreio (deve começar com https://).'
   return ''
 })
 
@@ -258,7 +261,7 @@ async function save(): Promise<void> {
       ...draft,
       code: normalizedCode.value,
       shippingFee: shippingFeeValue.value,
-      trackingCode: draft.trackingCode.trim(),
+      trackingUrl: normalizedTrackingUrl.value,
       notes: draft.notes.trim(),
     }
 
@@ -459,15 +462,15 @@ async function deleteOrder(): Promise<void> {
           </div>
 
           <div>
-            <label for="order-tracking-code" class="text-[15px] font-semibold text-ink">Código de rastreio</label>
+            <label for="order-tracking-url" class="text-[15px] font-semibold text-ink">Link de rastreio</label>
             <input
-              id="order-tracking-code"
-              v-model="draft.trackingCode"
-              type="text"
+              id="order-tracking-url"
+              v-model="draft.trackingUrl"
+              type="url"
               autocomplete="off"
               spellcheck="false"
-              maxlength="60"
-              placeholder="Preencha quando enviar o pedido"
+              maxlength="500"
+              placeholder="Cole o link quando enviar o pedido"
               class="field mt-3"
             />
           </div>

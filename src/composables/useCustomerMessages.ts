@@ -12,7 +12,7 @@ export interface CustomerMessageOption {
 
 interface CustomerMessageContext {
   customerName: string
-  order: Pick<PanelOrderDraft, 'items' | 'shippingFee' | 'payment' | 'trackingCode'>
+  order: Pick<PanelOrderDraft, 'items' | 'shippingFee' | 'payment' | 'trackingUrl'>
 }
 
 export const customerMessageOptions: CustomerMessageOption[] = [
@@ -64,8 +64,8 @@ function buildPaymentReceivedMessage({ customerName, order }: CustomerMessageCon
 }
 
 function buildOrderShippedMessage({ customerName, order }: CustomerMessageContext): string {
-  const trackingCode = order.trackingCode.trim()
-  const trackingLines = trackingCode ? ['', `Código de rastreio: ${trackingCode}`] : []
+  const trackingUrl = order.trackingUrl.trim()
+  const trackingLines = trackingUrl ? ['', `Acompanhe a entrega por aqui: ${trackingUrl}`] : []
 
   return [
     `${buildGreeting(customerName)} Seu pedido já está a caminho 📦`,

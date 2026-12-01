@@ -28,7 +28,7 @@ export interface PanelOrder {
   items: CartItem[]
   shippingFee: number
   payment: Payment | null
-  trackingCode: string
+  trackingUrl: string
   notes: string
   createdAt: string
 }
