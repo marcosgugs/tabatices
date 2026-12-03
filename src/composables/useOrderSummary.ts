@@ -1,4 +1,5 @@
 import { storeConfig } from '@/config/store'
+import { findProductBySlug } from '@/data/products'
 import { calculateChargedTotal } from '@/composables/usePayment'
 import type { CartItem } from '@/types/cart'
 import type { PanelOrder } from '@/types/panel'
@@ -10,7 +11,10 @@ export function calculateSubtotal(items: CartItem[]): number {
 }
 
 export function calculateProductionDays(items: CartItem[]): number {
-  return items.reduce((total, item) => total + item.quantity, 0) + storeConfig.extraProductionDays
+  const itemCount = items.reduce((total, item) => total + item.quantity, 0)
+  const hasCustomItem = items.some((item) => findProductBySlug(item.slug)?.isCustom)
+  const customExtraDays = hasCustomItem ? storeConfig.customProductExtraProductionDays : 0
+  return itemCount + storeConfig.extraProductionDays + customExtraDays
 }
 
 export function calculateTotal(order: Pick<PanelOrder, 'items' | 'shippingFee' | 'payment'>): number {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { baseNotebook, findProductBySlug, products } from '@/data/products'
+import { baseNotebook, findProductWithPageBySlug, products } from '@/data/products'
 import { formatCurrency } from '@/composables/useCurrency'
 import { publicAsset } from '@/composables/usePublicAsset'
 import { storeConfig } from '@/config/store'
@@ -19,7 +19,7 @@ const route = useRoute()
 const router = useRouter()
 const cartStore = useCartStore()
 
-const product = computed(() => findProductBySlug(String(route.params.slug)))
+const product = computed(() => findProductWithPageBySlug(String(route.params.slug)))
 const otherProducts = computed(() =>
   products.filter((item) => item.isListed && item.slug !== product.value?.slug).slice(0, 3),
 )

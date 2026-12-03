@@ -6,10 +6,10 @@ import App from '@/App.vue'
 import { createAppRouter } from '@/router'
 import { buildPageMeta, renderHead } from '@/seo'
 import { storeConfig } from '@/config/store'
-import { products } from '@/data/products'
+import { productsWithPage } from '@/data/products'
 
 export const siteUrl = storeConfig.siteUrl
-export const prerenderPaths = ['/', ...products.map((product) => `/produto/${product.slug}`)]
+export const prerenderPaths = ['/', ...productsWithPage.map((product) => `/produto/${product.slug}`)]
 export const clientOnlyPaths = ['/carrinho', '/painel']
 
 async function resolveRoute(path: string) {

@@ -1,15 +1,34 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { Product } from '@/types/product'
 import { formatCurrency } from '@/composables/useCurrency'
 import { publicAsset } from '@/composables/usePublicAsset'
+import { buildWhatsappUrl } from '@/composables/useWhatsappCheckout'
+import IconWhatsapp from '@/components/IconWhatsapp.vue'
 
-defineProps<{
+const props = defineProps<{
   product: Product
 }>()
+
+const customCoverInquiryUrl = buildWhatsappUrl('Olá! Gostaria de um caderno com uma capa personalizada. A minha ideia é...')
+
+const cardLink = computed(() => {
+  if (props.product.isCustom) {
+    return { component: 'a', attributes: { href: customCoverInquiryUrl, target: '_blank', rel: 'noopener noreferrer' } }
+  }
+
+  return { component: RouterLink, attributes: { to: { name: 'product', params: { slug: props.product.slug } } } }
+})
+
+const actionLabel = computed(() => {
+  if (props.product.isCustom) return 'Contar minha ideia'
+  return props.product.price === null ? 'Consultar' : 'Comprar'
+})
 </script>
 
 <template>
-  <RouterLink :to="{ name: 'product', params: { slug: product.slug } }" class="group block">
+  <component :is="cardLink.component" v-bind="cardLink.attributes" class="group block">
     <div class="overflow-hidden rounded-[28px] bg-cream-deep shadow-[0_1px_2px_rgba(46,58,47,0.06)]">
       <img
         :src="publicAsset(product.image)"
@@ -30,7 +49,8 @@ defineProps<{
       </p>
     </div>
     <span class="button-primary mt-5 ml-1 px-7 py-2.5 text-sm group-hover:bg-forest-soft">
-      {{ product.price === null ? 'Consultar' : 'Comprar' }}
+      <IconWhatsapp v-if="product.isCustom" class="size-4" />
+      {{ actionLabel }}
     </span>
-  </RouterLink>
+  </component>
 </template>

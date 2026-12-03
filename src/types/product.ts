@@ -21,6 +21,7 @@ export interface Product {
   description: string
   isInspiredByReference: boolean
   isListed: boolean
+  isCustom: boolean
   price: number | null
   image: string
   imageAlt: string

@@ -1,6 +1,6 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { storeConfig } from '@/config/store'
-import { findProductBySlug } from '@/data/products'
+import { findProductWithPageBySlug } from '@/data/products'
 
 export interface PageMeta {
   title: string
@@ -53,7 +53,7 @@ export function buildPageMeta(route: RouteLocationNormalizedLoaded): PageMeta {
   }
 
   if (route.name === 'product') {
-    const product = findProductBySlug(String(route.params.slug))
+    const product = findProductWithPageBySlug(String(route.params.slug))
     if (!product) return homeMeta
 
     const path = `/produto/${product.slug}`
