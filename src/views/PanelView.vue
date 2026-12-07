@@ -5,16 +5,18 @@ import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
+import { useArtRequestsStore } from '@/stores/artRequests'
 import { publicAsset } from '@/composables/usePublicAsset'
 
 interface PanelSection {
-  id: 'orders' | 'customers'
+  id: 'orders' | 'arts' | 'customers'
   label: string
   routeName: string
 }
 
 const sections: PanelSection[] = [
   { id: 'orders', label: 'Pedidos', routeName: 'panel-orders' },
+  { id: 'arts', label: 'Artes', routeName: 'panel-art-requests' },
   { id: 'customers', label: 'Clientes', routeName: 'panel-customers' },
 ]
 
@@ -23,6 +25,7 @@ const authStore = useAuthStore()
 const { session, isReady, isPanelMember } = storeToRefs(authStore)
 const customersStore = useCustomersStore()
 const panelOrdersStore = usePanelOrdersStore()
+const artRequestsStore = useArtRequestsStore()
 
 const email = ref('')
 const password = ref('')
@@ -32,16 +35,19 @@ const connectionErrorMessage = ref('')
 const isDataLoaded = ref(false)
 const loadErrorMessage = ref('')
 
-const activeSectionId = computed<PanelSection['id']>(() =>
-  String(route.name).startsWith('panel-customer') ? 'customers' : 'orders',
-)
+const activeSectionId = computed<PanelSection['id']>(() => {
+  const routeName = String(route.name)
+  if (routeName.startsWith('panel-customer')) return 'customers'
+  if (routeName.startsWith('panel-art-request')) return 'arts'
+  return 'orders'
+})
 
 async function loadPanelData(): Promise<void> {
   isDataLoaded.value = false
   loadErrorMessage.value = ''
 
   try {
-    await Promise.all([customersStore.load(), panelOrdersStore.load()])
+    await Promise.all([customersStore.load(), panelOrdersStore.load(), artRequestsStore.load()])
     isDataLoaded.value = true
   } catch (error) {
     loadErrorMessage.value = (error as Error).message
@@ -111,8 +117,8 @@ onMounted(() => {
 
     <template v-else>
       <header class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
-        <div class="flex items-center gap-5">
-          <RouterLink :to="{ name: 'panel-orders' }" aria-label="Painel Tabatices — pedidos" class="-ml-1 block">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <RouterLink :to="{ name: 'panel-orders' }" aria-label="Painel Tabatices — pedidos" class="-ml-1 block shrink-0">
             <img :src="publicAsset('images/logo.webp')" alt="Tabatices" class="h-9 w-auto" width="900" height="286" />
           </RouterLink>
           <nav aria-label="Seções do painel" class="inline-flex rounded-full bg-forest/[0.06] p-1">

@@ -34,3 +34,12 @@ export interface PanelOrder {
 }
 
 export type PanelOrderDraft = Omit<PanelOrder, 'id' | 'createdAt'>
+
+export interface ArtRequest {
+  id: string
+  customerId: string
+  message: string
+  createdAt: string
+}
+
+export type ArtRequestDraft = Omit<ArtRequest, 'id' | 'createdAt'>

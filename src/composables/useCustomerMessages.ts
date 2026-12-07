@@ -5,8 +5,15 @@ import type { OrderStatus, PanelOrderDraft } from '@/types/panel'
 
 export type CustomerMessageKind = 'order_received' | 'payment_received' | 'order_shipped'
 
+export type ArtRequestMessageKind = 'without_reference' | 'with_reference'
+
 export interface CustomerMessageOption {
   kind: CustomerMessageKind
+  label: string
+}
+
+export interface ArtRequestMessageOption {
+  kind: ArtRequestMessageKind
   label: string
 }
 
@@ -19,6 +26,11 @@ export const customerMessageOptions: CustomerMessageOption[] = [
   { kind: 'order_received', label: 'Pedido recebido' },
   { kind: 'payment_received', label: 'Pagamento recebido' },
   { kind: 'order_shipped', label: 'Pedido enviado' },
+]
+
+export const artRequestMessageOptions: ArtRequestMessageOption[] = [
+  { kind: 'without_reference', label: 'Sem referência' },
+  { kind: 'with_reference', label: 'Com referência' },
 ]
 
 const messageKindByStatus: Partial<Record<OrderStatus, CustomerMessageKind>> = {
@@ -36,6 +48,35 @@ export function findMessageKindForStatus(status: OrderStatus): CustomerMessageKi
 function buildGreeting(customerName: string): string {
   const firstName = customerName.trim().split(/\s+/)[0]
   return firstName ? `Oi, ${firstName}!` : 'Oi!'
+}
+
+const artRequestApprovalLine = 'Você só fecha o pedido após aprovar a arte, combinado?'
+
+function buildArtRequestIntro(customerName: string): string {
+  return `${buildGreeting(customerName)} Que alegria saber que você quer uma capa personalizada 💚`
+}
+
+function buildArtRequestWithoutReferenceMessage(customerName: string): string {
+  return [
+    buildArtRequestIntro(customerName),
+    '',
+    'Para eu entender direitinho o que você imagina, me conta um pouco mais:',
+    '• O tema e os elementos que você quer na capa',
+    '• Se é para você ou para presentear alguém',
+    '• Imagens de referência, se tiver: fotos, desenhos ou estilos que você gosta ajudam muito',
+    '',
+    `Com isso eu começo a pensar no desenho. ${artRequestApprovalLine}`,
+  ].join('\n')
+}
+
+function buildArtRequestWithReferenceMessage(customerName: string): string {
+  return [
+    buildArtRequestIntro(customerName),
+    '',
+    'Recebi sua referência! Vou estudar com carinho como ela fica na capa kraft, com o meu traço feito à mão.',
+    '',
+    artRequestApprovalLine,
+  ].join('\n')
 }
 
 function buildOrderReceivedMessage({ customerName, order }: CustomerMessageContext): string {
@@ -83,4 +124,13 @@ const messageBuilders: Record<CustomerMessageKind, (context: CustomerMessageCont
 
 export function buildCustomerMessage(kind: CustomerMessageKind, context: CustomerMessageContext): string {
   return messageBuilders[kind](context)
+}
+
+const artRequestMessageBuilders: Record<ArtRequestMessageKind, (customerName: string) => string> = {
+  without_reference: buildArtRequestWithoutReferenceMessage,
+  with_reference: buildArtRequestWithReferenceMessage,
+}
+
+export function buildArtRequestMessage(kind: ArtRequestMessageKind, customerName: string): string {
+  return artRequestMessageBuilders[kind](customerName)
 }
