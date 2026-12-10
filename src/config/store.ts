@@ -20,6 +20,12 @@ export const storeConfig = {
     ],
     weightsInKgByItemCount: [0.338, 0.6, 0.8, 1, 1.5, 1.7, 1.9],
   },
+  pickup: {
+    location: 'Bosque dos Eucaliptos',
+    city: 'São José dos Campos',
+    state: 'SP',
+    eligibleCities: ['São José dos Campos', 'Jacareí', 'Taubaté'],
+  },
   shippingRegions: [
     { name: 'São Paulo', states: ['SP'], fee: 20 },
     { name: 'Sudeste', states: ['RJ', 'MG', 'ES'], fee: 25 },

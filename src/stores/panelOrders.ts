@@ -8,7 +8,7 @@ import type { OrderStatus, PanelOrder, PanelOrderDraft } from '@/types/panel'
 
 type OrderTable = Database['public']['Tables']['orders']
 
-const orderColumns = 'id, code, customer_id, status, items, shipping_fee, payment_method, installment_count, tracking_url, notes, created_at'
+const orderColumns = 'id, code, customer_id, status, items, delivery_method, shipping_fee, payment_method, installment_count, tracking_url, notes, created_at'
 const uniqueViolationCode = '23505'
 
 function toPayment(row: OrderTable['Row']): Payment | null {
@@ -24,6 +24,7 @@ function toPanelOrder(row: OrderTable['Row']): PanelOrder {
     customerId: row.customer_id,
     status: row.status,
     items: row.items,
+    deliveryMethod: row.delivery_method,
     shippingFee: row.shipping_fee,
     payment: toPayment(row),
     trackingUrl: row.tracking_url,
@@ -38,6 +39,7 @@ function toOrderInsert(draft: PanelOrderDraft): OrderTable['Insert'] {
     customer_id: draft.customerId,
     status: draft.status,
     items: draft.items,
+    delivery_method: draft.deliveryMethod,
     shipping_fee: draft.shippingFee,
     payment_method: draft.payment?.method ?? null,
     installment_count: draft.payment?.method === 'card' ? draft.payment.installmentCount : null,

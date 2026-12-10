@@ -1,9 +1,9 @@
 import { storeConfig } from '@/config/store'
 import { describePaymentDetails } from '@/composables/usePayment'
 import { calculateProductionDays, calculateSubtotal } from '@/composables/useOrderSummary'
-import type { OrderStatus, PanelOrderDraft } from '@/types/panel'
+import type { DeliveryMethod, OrderStatus, PanelOrderDraft } from '@/types/panel'
 
-export type CustomerMessageKind = 'order_received' | 'payment_received' | 'order_shipped'
+export type CustomerMessageKind = 'order_received' | 'payment_received' | 'order_shipped' | 'ready_for_pickup'
 
 export type ArtRequestMessageKind = 'without_reference' | 'with_reference'
 
@@ -19,21 +19,29 @@ export interface ArtRequestMessageOption {
 
 interface CustomerMessageContext {
   customerName: string
-  order: Pick<PanelOrderDraft, 'items' | 'shippingFee' | 'payment' | 'trackingUrl'>
+  order: Pick<PanelOrderDraft, 'items' | 'deliveryMethod' | 'shippingFee' | 'payment' | 'trackingUrl'>
 }
 
-export const customerMessageOptions: CustomerMessageOption[] = [
+const sharedMessageOptions: CustomerMessageOption[] = [
   { kind: 'order_received', label: 'Pedido recebido' },
   { kind: 'payment_received', label: 'Pagamento recebido' },
-  { kind: 'order_shipped', label: 'Pedido enviado' },
 ]
+
+const customerMessageOptionsByDeliveryMethod: Record<DeliveryMethod, CustomerMessageOption[]> = {
+  shipping: [...sharedMessageOptions, { kind: 'order_shipped', label: 'Pedido enviado' }],
+  pickup: [...sharedMessageOptions, { kind: 'ready_for_pickup', label: 'Pronto para retirada' }],
+}
+
+export function findCustomerMessageOptions(deliveryMethod: DeliveryMethod): CustomerMessageOption[] {
+  return customerMessageOptionsByDeliveryMethod[deliveryMethod]
+}
 
 export const artRequestMessageOptions: ArtRequestMessageOption[] = [
   { kind: 'without_reference', label: 'Sem referência' },
   { kind: 'with_reference', label: 'Com referência' },
 ]
 
-const messageKindByStatus: Partial<Record<OrderStatus, CustomerMessageKind>> = {
+const shippingMessageKindByStatus: Partial<Record<OrderStatus, CustomerMessageKind>> = {
   awaiting_payment: 'order_received',
   in_production: 'payment_received',
   ready_to_ship: 'payment_received',
@@ -41,8 +49,18 @@ const messageKindByStatus: Partial<Record<OrderStatus, CustomerMessageKind>> = {
   delivered: 'order_shipped',
 }
 
-export function findMessageKindForStatus(status: OrderStatus): CustomerMessageKind {
-  return messageKindByStatus[status] ?? 'order_received'
+const messageKindByStatusByDeliveryMethod: Record<DeliveryMethod, Partial<Record<OrderStatus, CustomerMessageKind>>> = {
+  shipping: shippingMessageKindByStatus,
+  pickup: {
+    ...shippingMessageKindByStatus,
+    ready_to_ship: 'ready_for_pickup',
+    shipped: 'ready_for_pickup',
+    delivered: 'ready_for_pickup',
+  },
+}
+
+export function findMessageKindForStatus(status: OrderStatus, deliveryMethod: DeliveryMethod): CustomerMessageKind {
+  return messageKindByStatusByDeliveryMethod[deliveryMethod][status] ?? 'order_received'
 }
 
 function buildGreeting(customerName: string): string {
@@ -97,10 +115,15 @@ function buildOrderReceivedMessage({ customerName, order }: CustomerMessageConte
 }
 
 function buildPaymentReceivedMessage({ customerName, order }: CustomerMessageContext): string {
+  const nextStepLine =
+    order.deliveryMethod === 'pickup'
+      ? 'Assim que terminar, te aviso por aqui para combinarmos a retirada.'
+      : 'Assim que ele for enviado, te aviso por aqui.'
+
   return [
     `${buildGreeting(customerName)} Seu pagamento foi confirmado ✨`,
     '',
-    `Já comecei a produção e seu pedido fica pronto em ${calculateProductionDays(order.items)} dias úteis. Assim que ele for enviado, te aviso por aqui.`,
+    `Já comecei a produção e seu pedido fica pronto em ${calculateProductionDays(order.items)} dias úteis. ${nextStepLine}`,
   ].join('\n')
 }
 
@@ -116,10 +139,21 @@ function buildOrderShippedMessage({ customerName, order }: CustomerMessageContex
   ].join('\n')
 }
 
+function buildReadyForPickupMessage({ customerName }: CustomerMessageContext): string {
+  return [
+    `${buildGreeting(customerName)} Seu pedido está pronto para retirada ✨`,
+    '',
+    `Quando fica bom para você retirar? Me conta o dia e o horário que preferir e eu te passo o ponto de entrega certinho, aqui no ${storeConfig.pickup.location}.`,
+    '',
+    'Qualquer dúvida, é só me chamar por aqui! 💚',
+  ].join('\n')
+}
+
 const messageBuilders: Record<CustomerMessageKind, (context: CustomerMessageContext) => string> = {
   order_received: buildOrderReceivedMessage,
   payment_received: buildPaymentReceivedMessage,
   order_shipped: buildOrderShippedMessage,
+  ready_for_pickup: buildReadyForPickupMessage,
 }
 
 export function buildCustomerMessage(kind: CustomerMessageKind, context: CustomerMessageContext): string {

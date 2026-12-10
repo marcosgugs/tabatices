@@ -2,6 +2,7 @@ import { storeConfig } from '@/config/store'
 import { formatCurrency } from '@/composables/useCurrency'
 import { describePaymentDetails } from '@/composables/usePayment'
 import { buildWhatsappSendUrl } from '@/composables/usePhone'
+import { describePickupLocation, isPickup } from '@/composables/usePickup'
 import type { CartItem, Payment, ShippingAddress, ShippingOption } from '@/types/cart'
 
 interface OrderSummary {
@@ -15,6 +16,7 @@ interface OrderSummary {
 }
 
 export function describeShipping(shipping: ShippingOption): string {
+  if (isPickup(shipping)) return `Retirada no ${describePickupLocation()}`
   return `Frete ${shipping.carrier} ${shipping.service}`
 }
 

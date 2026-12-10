@@ -2,6 +2,8 @@ import type { CartItem, Payment, ShippingAddress } from '@/types/cart'
 
 export type OrderStatus = 'awaiting_payment' | 'in_production' | 'ready_to_ship' | 'shipped' | 'delivered' | 'canceled'
 
+export type DeliveryMethod = 'shipping' | 'pickup'
+
 export interface OrderStatusOption {
   value: OrderStatus
   label: string
@@ -26,6 +28,7 @@ export interface PanelOrder {
   customerId: string
   status: OrderStatus
   items: CartItem[]
+  deliveryMethod: DeliveryMethod
   shippingFee: number
   payment: Payment | null
   trackingUrl: string

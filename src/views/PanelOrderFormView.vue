@@ -14,16 +14,18 @@ import { parseOrderMessage, type ParsedOrderMessage } from '@/composables/useOrd
 import { calculateChargedTotal, describePaymentAdjustment } from '@/composables/usePayment'
 import { formatCpf } from '@/composables/useCpf'
 import { buildPhoneWhatsappUrl } from '@/composables/usePhone'
-import { buildCustomerMessage, customerMessageOptions, findMessageKindForStatus } from '@/composables/useCustomerMessages'
+import { buildCustomerMessage, findCustomerMessageOptions, findMessageKindForStatus } from '@/composables/useCustomerMessages'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker.vue'
 import IconWhatsapp from '@/components/IconWhatsapp.vue'
-import type { CustomerDraft, PanelOrderDraft } from '@/types/panel'
+import type { CustomerDraft, DeliveryMethod, PanelOrderDraft } from '@/types/panel'
 
 const orderCodePattern = /^[A-Z0-9-]{3,20}$/
 const trackingUrlPattern = /^https?:\/\/\S+$/i
 const halfCent = 0.005
+const deliveryMethodLabels: Record<DeliveryMethod, string> = { shipping: 'Envio', pickup: 'Retirada' }
+const deliveryMethodOptions = Object.values(deliveryMethodLabels)
 
 const route = useRoute()
 const router = useRouter()
@@ -41,13 +43,14 @@ const draft = reactive<PanelOrderDraft>({
   customerId: editedOrder?.customerId ?? preselectedCustomerId,
   status: editedOrder?.status ?? 'awaiting_payment',
   items: editedOrder?.items.map((item) => ({ ...item })) ?? [],
+  deliveryMethod: editedOrder?.deliveryMethod ?? 'shipping',
   shippingFee: editedOrder?.shippingFee ?? 0,
   payment: editedOrder?.payment ? { ...editedOrder.payment } : null,
   trackingUrl: editedOrder?.trackingUrl ?? '',
   notes: editedOrder?.notes ?? '',
 })
 
-const selectedMessageKind = ref(findMessageKindForStatus(draft.status))
+const selectedMessageKind = ref(findMessageKindForStatus(draft.status, draft.deliveryMethod))
 
 const isPastingMessage = ref(!isEditing && !preselectedCustomerId)
 const orderMessage = ref('')
@@ -84,6 +87,14 @@ const pendingNewCustomer = computed(() => (draft.customerId ? null : newCustomer
 const hasPendingCustomerDetails = computed(() => Boolean(pendingNewCustomer.value?.address || pendingNewCustomer.value?.cpf))
 const selectedCustomer = computed(() => customersStore.findCustomer(draft.customerId))
 const customerWhatsapp = computed(() => selectedCustomer.value?.whatsapp ?? '')
+const customerMessageOptions = computed(() => findCustomerMessageOptions(draft.deliveryMethod))
+
+const deliveryMethodLabel = computed({
+  get: () => deliveryMethodLabels[draft.deliveryMethod],
+  set: (label: string) => {
+    draft.deliveryMethod = label === deliveryMethodLabels.pickup ? 'pickup' : 'shipping'
+  },
+})
 
 const customerMessage = computed(() =>
   buildCustomerMessage(selectedMessageKind.value, {
@@ -154,9 +165,9 @@ watch(
 )
 
 watch(
-  () => draft.status,
-  (status) => {
-    selectedMessageKind.value = findMessageKindForStatus(status)
+  [() => draft.status, () => draft.deliveryMethod],
+  ([status, deliveryMethod]) => {
+    selectedMessageKind.value = findMessageKindForStatus(status, deliveryMethod)
   },
 )
 
@@ -182,6 +193,7 @@ function fillFromMessage(): void {
     code: parsedMessage.code ?? draft.code,
     customerId: matchedCustomer?.id ?? '',
     items: parsedMessage.items,
+    deliveryMethod: parsedMessage.deliveryMethod,
     shippingFee: parsedMessage.shippingFee ?? 0,
     payment: parsedMessage.payment,
     notes: parsedMessage.shippingLabel ?? '',
@@ -504,7 +516,10 @@ async function deleteOrder(): Promise<void> {
 
         <aside class="min-w-0 lg:sticky lg:top-8 lg:self-start">
           <div class="rounded-[32px] bg-white/70 p-6 sm:p-8">
-            <label for="order-shipping" class="text-[15px] font-semibold text-ink">Frete</label>
+            <p class="text-[15px] font-semibold text-ink">Entrega</p>
+            <SegmentedControl v-model="deliveryMethodLabel" :options="deliveryMethodOptions" label="Entrega" class="mt-3" />
+
+            <label for="order-shipping" class="mt-6 block text-[15px] font-semibold text-ink">Frete</label>
             <input
               id="order-shipping"
               v-model.number="draft.shippingFee"

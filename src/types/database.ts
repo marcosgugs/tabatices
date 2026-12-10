@@ -1,5 +1,5 @@
 import type { CartItem, PaymentMethod, ShippingAddress } from '@/types/cart'
-import type { OrderStatus } from '@/types/panel'
+import type { DeliveryMethod, OrderStatus } from '@/types/panel'
 
 type CustomerRow = {
   id: string
@@ -17,6 +17,7 @@ type OrderRow = {
   customer_id: string
   status: OrderStatus
   items: CartItem[]
+  delivery_method: DeliveryMethod
   shipping_fee: number
   payment_method: PaymentMethod | null
   installment_count: number | null

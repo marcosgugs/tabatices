@@ -8,6 +8,7 @@ import { formatCep, useDeliveryLookup } from '@/composables/useDeliveryLookup'
 import { formatCpf, isValidCpf } from '@/composables/useCpf'
 import { applyPixDiscount, calculateChargedTotal, describePaymentAdjustment } from '@/composables/usePayment'
 import { useShippingQuote } from '@/composables/useShippingQuote'
+import { describePickupLocation, isPickup, isPickupAvailable, pickupOption } from '@/composables/usePickup'
 import { calculateProductionDays } from '@/composables/useOrderSummary'
 import {
   buildOrderMessage,
@@ -20,7 +21,7 @@ import CartLineItem from '@/components/CartLineItem.vue'
 import IconWhatsapp from '@/components/IconWhatsapp.vue'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker.vue'
 import { publicAsset } from '@/composables/usePublicAsset'
-import type { Payment, ShippingAddress } from '@/types/cart'
+import type { Payment, ShippingAddress, ShippingOption } from '@/types/cart'
 import type { Order } from '@/types/order'
 
 interface DeliveryChoice {
@@ -54,22 +55,42 @@ const shippingAddress = reactive<ShippingAddress>({
   state: '',
 })
 
+const availableShippingOptions = computed<ShippingOption[]>(() => {
+  const canPickUp = address.value !== null && shippingOptions.value.length > 0 && isPickupAvailable(address.value)
+  return canPickUp ? [pickupOption, ...shippingOptions.value] : shippingOptions.value
+})
+
 const deliveryChoices = computed<DeliveryChoice[]>(() => {
   if (!address.value) return []
   const destination = `${address.value.city}/${address.value.state}`
 
-  return shippingOptions.value.map((option) => ({
-    id: option.id,
-    title: `${option.carrier} ${option.service}`,
-    description: option.deliveryDays
-      ? `Entrega em ${describeDeliveryTime(option.deliveryDays)}.`
-      : `Envio para ${destination}.`,
-    priceLabel: formatCurrency(option.price),
-  }))
+  return availableShippingOptions.value.map((option) => {
+    if (isPickup(option)) {
+      return {
+        id: option.id,
+        title: 'Retirar pessoalmente',
+        description: `No ${describePickupLocation()}`,
+        priceLabel: 'Grátis',
+      }
+    }
+
+    return {
+      id: option.id,
+      title: `${option.carrier} ${option.service}`,
+      description: option.deliveryDays
+        ? `Entrega em ${describeDeliveryTime(option.deliveryDays)}.`
+        : `Envio para ${destination}.`,
+      priceLabel: formatCurrency(option.price),
+    }
+  })
 })
 
-const selectedShipping = computed(() => shippingOptions.value.find((option) => option.id === selectedShippingId.value) ?? null)
+const selectedShipping = computed(() => availableShippingOptions.value.find((option) => option.id === selectedShippingId.value) ?? null)
 const deliveryFee = computed(() => selectedShipping.value?.price ?? 0)
+const deliveryFeeLabel = computed(() => {
+  if (!selectedShipping.value) return '—'
+  return isPickup(selectedShipping.value) ? 'Grátis' : formatCurrency(deliveryFee.value)
+})
 const pixTotal = computed(() => applyPixDiscount(subtotal.value) + deliveryFee.value)
 const productionDays = computed(() => calculateProductionDays(items.value))
 const paymentBase = computed(() => ({ subtotal: subtotal.value, shippingFee: deliveryFee.value }))
@@ -81,7 +102,7 @@ const installmentSummary = computed(() => {
   const { installmentCount } = payment.value
   return `em ${installmentCount}x de ${formatCurrency(chargedTotal.value / installmentCount)}`
 })
-const requiresAddress = computed(() => selectedShipping.value !== null)
+const requiresAddress = computed(() => selectedShipping.value !== null && !isPickup(selectedShipping.value))
 
 const isAddressComplete = computed(
   () =>
@@ -345,9 +366,7 @@ function checkout(): void {
             </div>
             <div class="flex justify-between">
               <dt class="text-ink-muted">Entrega</dt>
-              <dd class="text-ink">
-                {{ selectedShipping ? formatCurrency(deliveryFee) : '—' }}
-              </dd>
+              <dd class="text-ink">{{ deliveryFeeLabel }}</dd>
             </div>
             <div v-if="paymentAdjustment" class="flex justify-between">
               <dt class="text-ink-muted">{{ paymentAdjustment.label }}</dt>

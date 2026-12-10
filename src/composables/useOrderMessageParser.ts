@@ -3,12 +3,14 @@ import { formatCep, onlyDigits } from '@/composables/useDeliveryLookup'
 import { isValidCpf } from '@/composables/useCpf'
 import { normalizeText } from '@/composables/useTextSearch'
 import type { CartItem, Payment, ShippingAddress } from '@/types/cart'
+import type { DeliveryMethod } from '@/types/panel'
 
 export interface ParsedOrderMessage {
   code: string | null
   customerName: string | null
   customerCpf: string | null
   items: CartItem[]
+  deliveryMethod: DeliveryMethod
   shippingLabel: string | null
   shippingFee: number | null
   total: number | null
@@ -25,7 +27,8 @@ const pixPaymentPattern = /^Pagamento:\s*Pix\b/i
 const cardPaymentPattern = /^Pagamento:\s*Cart[aã]o de cr[eé]dito em (\d+)\s*x/i
 const itemPattern = new RegExp(String.raw`^[•·-]?\s*(\d+)\s*x\s+(.+?)\s+[—–-]\s+${moneyPattern}$`, 'i')
 const paperPattern = /^Miolo:\s*(.*)$/i
-const shippingPattern = new RegExp(String.raw`^(Frete\b.*?):\s*${moneyPattern}$`, 'i')
+const shippingPattern = new RegExp(String.raw`^((?:Frete|Retirada)\b.*?):\s*${moneyPattern}$`, 'i')
+const pickupLabelPattern = /^Retirada\b/i
 const totalPattern = new RegExp(String.raw`^Total:\s*${moneyPattern}$`, 'i')
 const addressHeaderPattern = /^Endereço de entrega:?$/i
 const districtLinePattern = /^(.+?)\s+·\s+(.+)\/([A-Z]{2})$/i
@@ -129,6 +132,7 @@ export function parseOrderMessage(message: string): ParsedOrderMessage | null {
     customerName: findFirstMatch(lines, customerNamePattern)?.[1].trim() ?? null,
     customerCpf: parseCustomerCpf(lines),
     items,
+    deliveryMethod: shippingMatch && pickupLabelPattern.test(shippingMatch[1]) ? 'pickup' : 'shipping',
     shippingLabel: shippingMatch?.[1].trim() ?? null,
     shippingFee: shippingMatch ? parseMoney(shippingMatch[2]) : null,
     total: totalMatch ? parseMoney(totalMatch[1]) : null,
