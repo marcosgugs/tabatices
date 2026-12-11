@@ -61,7 +61,7 @@ export const useCustomersStore = defineStore('customers', () => {
     if (error) {
       throw new Error(
         error.code === foreignKeyViolationCode
-          ? 'Esse cadastro tem pedidos ou artes vinculados. Exclua-os antes.'
+          ? 'Esse cadastro tem pedidos vinculados. Exclua os pedidos antes.'
           : 'Não foi possível excluir o cliente. Tente de novo.',
       )
     }

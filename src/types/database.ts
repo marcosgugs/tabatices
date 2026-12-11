@@ -26,13 +26,6 @@ type OrderRow = {
   created_at: string
 }
 
-type ArtRequestRow = {
-  id: string
-  customer_id: string
-  message: string
-  created_at: string
-}
-
 type GeneratedColumns = 'id' | 'created_at'
 
 export type Database = {
@@ -51,20 +44,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'orders_customer_id_fkey'
-            columns: ['customer_id']
-            isOneToOne: false
-            referencedRelation: 'customers'
-            referencedColumns: ['id']
-          },
-        ]
-      }
-      art_requests: {
-        Row: ArtRequestRow
-        Insert: Omit<ArtRequestRow, GeneratedColumns>
-        Update: Partial<Omit<ArtRequestRow, GeneratedColumns>>
-        Relationships: [
-          {
-            foreignKeyName: 'art_requests_customer_id_fkey'
             columns: ['customer_id']
             isOneToOne: false
             referencedRelation: 'customers'

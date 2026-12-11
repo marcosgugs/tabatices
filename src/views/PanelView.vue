@@ -5,18 +5,16 @@ import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
-import { useArtRequestsStore } from '@/stores/artRequests'
 import { publicAsset } from '@/composables/usePublicAsset'
 
 interface PanelSection {
-  id: 'orders' | 'arts' | 'customers'
+  id: 'orders' | 'customers'
   label: string
   routeName: string
 }
 
 const sections: PanelSection[] = [
   { id: 'orders', label: 'Pedidos', routeName: 'panel-orders' },
-  { id: 'arts', label: 'Artes', routeName: 'panel-art-requests' },
   { id: 'customers', label: 'Clientes', routeName: 'panel-customers' },
 ]
 
@@ -25,7 +23,6 @@ const authStore = useAuthStore()
 const { session, isReady, isPanelMember } = storeToRefs(authStore)
 const customersStore = useCustomersStore()
 const panelOrdersStore = usePanelOrdersStore()
-const artRequestsStore = useArtRequestsStore()
 
 const email = ref('')
 const password = ref('')
@@ -35,19 +32,16 @@ const connectionErrorMessage = ref('')
 const isDataLoaded = ref(false)
 const loadErrorMessage = ref('')
 
-const activeSectionId = computed<PanelSection['id']>(() => {
-  const routeName = String(route.name)
-  if (routeName.startsWith('panel-customer')) return 'customers'
-  if (routeName.startsWith('panel-art-request')) return 'arts'
-  return 'orders'
-})
+const activeSectionId = computed<PanelSection['id']>(() =>
+  String(route.name).startsWith('panel-customer') ? 'customers' : 'orders',
+)
 
 async function loadPanelData(): Promise<void> {
   isDataLoaded.value = false
   loadErrorMessage.value = ''
 
   try {
-    await Promise.all([customersStore.load(), panelOrdersStore.load(), artRequestsStore.load()])
+    await Promise.all([customersStore.load(), panelOrdersStore.load()])
     isDataLoaded.value = true
   } catch (error) {
     loadErrorMessage.value = (error as Error).message

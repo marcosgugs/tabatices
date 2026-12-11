@@ -1,6 +1,6 @@
 import type { CartItem, Payment, ShippingAddress } from '@/types/cart'
 
-export type OrderStatus = 'awaiting_payment' | 'in_production' | 'ready_to_ship' | 'shipped' | 'delivered' | 'canceled'
+export type OrderStatus = 'awaiting_art' | 'awaiting_payment' | 'in_production' | 'ready_to_ship' | 'shipped' | 'delivered' | 'canceled'
 
 export type DeliveryMethod = 'shipping' | 'pickup'
 
@@ -37,12 +37,3 @@ export interface PanelOrder {
 }
 
 export type PanelOrderDraft = Omit<PanelOrder, 'id' | 'createdAt'>
-
-export interface ArtRequest {
-  id: string
-  customerId: string
-  message: string
-  createdAt: string
-}
-
-export type ArtRequestDraft = Omit<ArtRequest, 'id' | 'createdAt'>

@@ -13,7 +13,8 @@ import { calculateSubtotal } from '@/composables/useOrderSummary'
 import { parseOrderMessage, type ParsedOrderMessage } from '@/composables/useOrderMessageParser'
 import { calculateChargedTotal, describePaymentAdjustment } from '@/composables/usePayment'
 import { formatCpf } from '@/composables/useCpf'
-import { buildPhoneWhatsappUrl } from '@/composables/usePhone'
+import { onlyDigits } from '@/composables/useDeliveryLookup'
+import { buildPhoneWhatsappUrl, formatPhone, isValidPhone } from '@/composables/usePhone'
 import { buildCustomerMessage, findCustomerMessageOptions, findMessageKindForStatus } from '@/composables/useCustomerMessages'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
@@ -58,6 +59,7 @@ const messageErrorMessage = ref('')
 const messageField = ref<HTMLTextAreaElement | null>(null)
 const importedMessage = ref<ParsedOrderMessage | null>(null)
 const newCustomer = ref<CustomerDraft | null>(null)
+const customerPhone = ref('')
 
 const selectedSlug = ref(products[0].slug)
 const selectedPaper = ref('')
@@ -86,8 +88,10 @@ const paymentAdjustment = computed(() => describePaymentAdjustment(paymentBase.v
 const pendingNewCustomer = computed(() => (draft.customerId ? null : newCustomer.value))
 const hasPendingCustomerDetails = computed(() => Boolean(pendingNewCustomer.value?.address || pendingNewCustomer.value?.cpf))
 const selectedCustomer = computed(() => customersStore.findCustomer(draft.customerId))
-const customerWhatsapp = computed(() => selectedCustomer.value?.whatsapp ?? '')
-const customerMessageOptions = computed(() => findCustomerMessageOptions(draft.deliveryMethod))
+const needsCustomerPhone = computed(() => Boolean(selectedCustomer.value || pendingNewCustomer.value) && !selectedCustomer.value?.whatsapp)
+const typedCustomerPhone = computed(() => (isValidPhone(customerPhone.value) ? onlyDigits(customerPhone.value) : ''))
+const customerWhatsapp = computed(() => selectedCustomer.value?.whatsapp || typedCustomerPhone.value)
+const customerMessageOptions = computed(() => findCustomerMessageOptions(draft.status, draft.deliveryMethod))
 
 const deliveryMethodLabel = computed({
   get: () => deliveryMethodLabels[draft.deliveryMethod],
@@ -139,6 +143,9 @@ const pendingRequirement = computed(() => {
   if (!orderCodePattern.test(normalizedCode.value)) return 'Informe o número do pedido (letras, números e hífen).'
   if (duplicateOrder.value) return 'Esse número de pedido já está cadastrado.'
   if (!draft.customerId && !newCustomer.value) return 'Escolha o cliente.'
+  if (needsCustomerPhone.value && !typedCustomerPhone.value) {
+    return customerPhone.value ? 'Confira o WhatsApp do cliente com DDD.' : 'Informe o WhatsApp do cliente.'
+  }
   if (draft.items.length === 0) return 'Adicione pelo menos um item.'
   if (Number(draft.shippingFee) < 0) return 'Confira o valor do frete.'
   if (normalizedTrackingUrl.value && !trackingUrlPattern.test(normalizedTrackingUrl.value)) return 'Confira o link de rastreio (deve começar com https://).'
@@ -204,6 +211,7 @@ function fillFromMessage(): void {
       ? { name: parsedMessage.customerName, whatsapp: '', cpf: parsedMessage.customerCpf ?? '', address: parsedMessage.address, notes: '' }
       : null
 
+  customerPhone.value = ''
   importedMessage.value = parsedMessage
   messageErrorMessage.value = ''
   isPastingMessage.value = false
@@ -222,6 +230,10 @@ function reopenMessage(): void {
   orderMessage.value = ''
   messageErrorMessage.value = ''
   isPastingMessage.value = true
+}
+
+function handleCustomerPhoneInput(event: Event): void {
+  customerPhone.value = formatPhone((event.target as HTMLInputElement).value)
 }
 
 function addItem(): void {
@@ -245,13 +257,16 @@ function removeItem(id: string): void {
   draft.items = draft.items.filter((item) => item.id !== id)
 }
 
-async function completeCustomerCpf(): Promise<void> {
+async function completeCustomerDetails(): Promise<void> {
   const customer = selectedCustomer.value
-  const importedCpf = importedMessage.value?.customerCpf
-  if (!customer || customer.cpf || !importedCpf) return
+  if (!customer) return
+
+  const completedWhatsapp = customer.whatsapp || typedCustomerPhone.value
+  const completedCpf = customer.cpf || importedMessage.value?.customerCpf || ''
+  if (completedWhatsapp === customer.whatsapp && completedCpf === customer.cpf) return
 
   const { id, createdAt, ...customerDraft } = customer
-  await customersStore.updateCustomer(id, { ...customerDraft, cpf: importedCpf })
+  await customersStore.updateCustomer(id, { ...customerDraft, whatsapp: completedWhatsapp, cpf: completedCpf })
 }
 
 async function save(): Promise<void> {
@@ -262,12 +277,12 @@ async function save(): Promise<void> {
 
   try {
     if (!draft.customerId && newCustomer.value) {
-      const customer = await customersStore.createCustomer(newCustomer.value)
+      const customer = await customersStore.createCustomer({ ...newCustomer.value, whatsapp: typedCustomerPhone.value })
       draft.customerId = customer.id
       newCustomer.value = null
     }
 
-    await completeCustomerCpf()
+    await completeCustomerDetails()
 
     const orderDraft: PanelOrderDraft = {
       ...draft,
@@ -387,6 +402,21 @@ async function deleteOrder(): Promise<void> {
                 <option value="" disabled>{{ newCustomer ? 'Ou escolha um cliente cadastrado' : 'Escolha o cliente' }}</option>
                 <option v-for="customer in customers" :key="customer.id" :value="customer.id">{{ customer.name }}</option>
               </select>
+            </div>
+
+            <div v-if="needsCustomerPhone">
+              <label for="order-customer-whatsapp" class="text-[15px] font-semibold text-ink">WhatsApp do cliente</label>
+              <input
+                id="order-customer-whatsapp"
+                :value="customerPhone"
+                type="tel"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="(11) 91234-5678"
+                class="field mt-3"
+                @input="handleCustomerPhoneInput"
+              />
+              <p class="mt-2 text-sm text-ink-muted">Fica salvo no cadastro do cliente.</p>
             </div>
           </div>
 

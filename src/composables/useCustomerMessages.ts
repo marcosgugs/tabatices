@@ -3,17 +3,16 @@ import { describePaymentDetails } from '@/composables/usePayment'
 import { calculateProductionDays, calculateSubtotal } from '@/composables/useOrderSummary'
 import type { DeliveryMethod, OrderStatus, PanelOrderDraft } from '@/types/panel'
 
-export type CustomerMessageKind = 'order_received' | 'payment_received' | 'order_shipped' | 'ready_for_pickup'
-
-export type ArtRequestMessageKind = 'without_reference' | 'with_reference'
+export type CustomerMessageKind =
+  | 'art_without_reference'
+  | 'art_with_reference'
+  | 'order_received'
+  | 'payment_received'
+  | 'order_shipped'
+  | 'ready_for_pickup'
 
 export interface CustomerMessageOption {
   kind: CustomerMessageKind
-  label: string
-}
-
-export interface ArtRequestMessageOption {
-  kind: ArtRequestMessageKind
   label: string
 }
 
@@ -32,16 +31,18 @@ const customerMessageOptionsByDeliveryMethod: Record<DeliveryMethod, CustomerMes
   pickup: [...sharedMessageOptions, { kind: 'ready_for_pickup', label: 'Pronto para retirada' }],
 }
 
-export function findCustomerMessageOptions(deliveryMethod: DeliveryMethod): CustomerMessageOption[] {
-  return customerMessageOptionsByDeliveryMethod[deliveryMethod]
-}
-
-export const artRequestMessageOptions: ArtRequestMessageOption[] = [
-  { kind: 'without_reference', label: 'Sem referência' },
-  { kind: 'with_reference', label: 'Com referência' },
+const artMessageOptions: CustomerMessageOption[] = [
+  { kind: 'art_without_reference', label: 'Arte sem referência' },
+  { kind: 'art_with_reference', label: 'Arte com referência' },
 ]
 
+export function findCustomerMessageOptions(status: OrderStatus, deliveryMethod: DeliveryMethod): CustomerMessageOption[] {
+  const deliveryMessageOptions = customerMessageOptionsByDeliveryMethod[deliveryMethod]
+  return status === 'awaiting_art' ? [...artMessageOptions, ...deliveryMessageOptions] : deliveryMessageOptions
+}
+
 const shippingMessageKindByStatus: Partial<Record<OrderStatus, CustomerMessageKind>> = {
+  awaiting_art: 'art_without_reference',
   awaiting_payment: 'order_received',
   in_production: 'payment_received',
   ready_to_ship: 'payment_received',
@@ -68,32 +69,32 @@ function buildGreeting(customerName: string): string {
   return firstName ? `Oi, ${firstName}!` : 'Oi!'
 }
 
-const artRequestApprovalLine = 'Você só fecha o pedido após aprovar a arte, combinado?'
+const artApprovalLine = 'Você só fecha o pedido após aprovar a arte, combinado?'
 
-function buildArtRequestIntro(customerName: string): string {
+function buildArtIntro(customerName: string): string {
   return `${buildGreeting(customerName)} Que alegria saber que você quer uma capa personalizada 💚`
 }
 
-function buildArtRequestWithoutReferenceMessage(customerName: string): string {
+function buildArtWithoutReferenceMessage({ customerName }: CustomerMessageContext): string {
   return [
-    buildArtRequestIntro(customerName),
+    buildArtIntro(customerName),
     '',
     'Para eu entender direitinho o que você imagina, me conta um pouco mais:',
     '• O tema e os elementos que você quer na capa',
     '• Se é para você ou para presentear alguém',
     '• Imagens de referência, se tiver: fotos, desenhos ou estilos que você gosta ajudam muito',
     '',
-    `Com isso eu começo a pensar no desenho. ${artRequestApprovalLine}`,
+    `Com isso eu começo a pensar no desenho. ${artApprovalLine}`,
   ].join('\n')
 }
 
-function buildArtRequestWithReferenceMessage(customerName: string): string {
+function buildArtWithReferenceMessage({ customerName }: CustomerMessageContext): string {
   return [
-    buildArtRequestIntro(customerName),
+    buildArtIntro(customerName),
     '',
     'Recebi sua referência! Vou estudar com carinho como ela fica na capa kraft, com o meu traço feito à mão.',
     '',
-    artRequestApprovalLine,
+    artApprovalLine,
   ].join('\n')
 }
 
@@ -150,6 +151,8 @@ function buildReadyForPickupMessage({ customerName }: CustomerMessageContext): s
 }
 
 const messageBuilders: Record<CustomerMessageKind, (context: CustomerMessageContext) => string> = {
+  art_without_reference: buildArtWithoutReferenceMessage,
+  art_with_reference: buildArtWithReferenceMessage,
   order_received: buildOrderReceivedMessage,
   payment_received: buildPaymentReceivedMessage,
   order_shipped: buildOrderShippedMessage,
@@ -158,13 +161,4 @@ const messageBuilders: Record<CustomerMessageKind, (context: CustomerMessageCont
 
 export function buildCustomerMessage(kind: CustomerMessageKind, context: CustomerMessageContext): string {
   return messageBuilders[kind](context)
-}
-
-const artRequestMessageBuilders: Record<ArtRequestMessageKind, (customerName: string) => string> = {
-  without_reference: buildArtRequestWithoutReferenceMessage,
-  with_reference: buildArtRequestWithReferenceMessage,
-}
-
-export function buildArtRequestMessage(kind: ArtRequestMessageKind, customerName: string): string {
-  return artRequestMessageBuilders[kind](customerName)
 }

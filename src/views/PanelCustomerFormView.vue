@@ -4,7 +4,6 @@ import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
-import { useArtRequestsStore } from '@/stores/artRequests'
 import { formatCep, onlyDigits, useDeliveryLookup } from '@/composables/useDeliveryLookup'
 import { formatPhone, isValidPhone } from '@/composables/usePhone'
 import { formatCpf, isValidCpf } from '@/composables/useCpf'
@@ -21,22 +20,15 @@ const router = useRouter()
 const customersStore = useCustomersStore()
 const panelOrdersStore = usePanelOrdersStore()
 const { orders } = storeToRefs(panelOrdersStore)
-const { artRequests } = storeToRefs(useArtRequestsStore())
 const { address: foundAddress, isLoading: isLookingUpCep, errorMessage: cepErrorMessage, lookup } = useDeliveryLookup()
 
 const isEditing = route.name === 'panel-customer'
 const editedCustomer = isEditing ? customersStore.findCustomer(String(route.params.id)) : undefined
 const isCustomerMissing = isEditing && !editedCustomer
 const returnsToNewOrder = route.query.pedido === 'novo'
-const returnsToNewArtRequest = route.query.arte === 'nova'
-
-function buildBackLink(): { to: RouteLocationRaw; label: string } {
-  if (returnsToNewOrder) return { to: { name: 'panel-order-new' }, label: '← Novo pedido' }
-  if (returnsToNewArtRequest) return { to: { name: 'panel-art-request-new' }, label: '← Nova arte' }
-  return { to: { name: 'panel-customers' }, label: '← Clientes' }
-}
-
-const backLink = buildBackLink()
+const backLink: { to: RouteLocationRaw; label: string } = returnsToNewOrder
+  ? { to: { name: 'panel-order-new' }, label: '← Novo pedido' }
+  : { to: { name: 'panel-customers' }, label: '← Clientes' }
 
 const name = ref(editedCustomer?.name ?? '')
 const whatsapp = ref(formatPhone(editedCustomer?.whatsapp ?? ''))
@@ -60,24 +52,12 @@ const customerOrders = computed(() =>
   editedCustomer ? orders.value.filter((order) => order.customerId === editedCustomer.id) : [],
 )
 
-const customerArtRequests = computed(() =>
-  editedCustomer ? artRequests.value.filter((artRequest) => artRequest.customerId === editedCustomer.id) : [],
-)
-
 const deletionBlocker = computed(() => {
   const orderCount = customerOrders.value.length
-  const artRequestCount = customerArtRequests.value.length
-  if (orderCount > 0) {
-    return orderCount === 1
-      ? 'Tem 1 pedido vinculado. Exclua o pedido antes de excluir o cadastro.'
-      : `Tem ${orderCount} pedidos vinculados. Exclua os pedidos antes de excluir o cadastro.`
-  }
-  if (artRequestCount > 0) {
-    return artRequestCount === 1
-      ? 'Tem 1 arte vinculada. Exclua a arte antes de excluir o cadastro.'
-      : `Tem ${artRequestCount} artes vinculadas. Exclua as artes antes de excluir o cadastro.`
-  }
-  return ''
+  if (orderCount === 0) return ''
+  return orderCount === 1
+    ? 'Tem 1 pedido vinculado. Exclua o pedido antes de excluir o cadastro.'
+    : `Tem ${orderCount} pedidos vinculados. Exclua os pedidos antes de excluir o cadastro.`
 })
 
 const pendingRequirement = computed(() => {
@@ -122,12 +102,6 @@ function buildAddress(): ShippingAddress | null {
   return Object.values(trimmedAddress).some((value) => value.length > 0) ? trimmedAddress : null
 }
 
-function buildReturnRoute(customerId: string): RouteLocationRaw {
-  if (returnsToNewOrder) return { name: 'panel-order-new', query: { cliente: customerId } }
-  if (returnsToNewArtRequest) return { name: 'panel-art-request-new', query: { cliente: customerId } }
-  return { name: 'panel-customers' }
-}
-
 async function save(): Promise<void> {
   if (pendingRequirement.value || isSaving.value) return
 
@@ -150,7 +124,7 @@ async function save(): Promise<void> {
     }
 
     const customer = await customersStore.createCustomer(customerDraft)
-    router.push(buildReturnRoute(customer.id))
+    router.push(returnsToNewOrder ? { name: 'panel-order-new', query: { cliente: customer.id } } : { name: 'panel-customers' })
   } catch (error) {
     saveErrorMessage.value = (error as Error).message
   } finally {
@@ -320,25 +294,6 @@ async function deleteCustomer(): Promise<void> {
             </li>
           </ul>
           <p v-else class="mt-4 text-sm text-ink-muted">Nenhum pedido ainda.</p>
-        </div>
-
-        <div class="mt-6 rounded-[32px] bg-white/70 p-6 sm:p-8">
-          <div class="flex items-baseline justify-between gap-3">
-            <h2 class="text-xl font-semibold tracking-tight text-forest">Artes</h2>
-            <RouterLink :to="{ name: 'panel-art-request-new', query: { cliente: editedCustomer.id } }" class="link-accent text-sm">Nova arte</RouterLink>
-          </div>
-
-          <ul v-if="customerArtRequests.length" class="mt-4 divide-y divide-line">
-            <li v-for="artRequest in customerArtRequests" :key="artRequest.id">
-              <RouterLink :to="{ name: 'panel-art-request', params: { id: artRequest.id } }" class="group block py-3">
-                <span class="block text-[15px] font-semibold text-ink transition-colors group-hover:text-terracotta">
-                  {{ formatOrderDate(artRequest.createdAt) }}
-                </span>
-                <span class="line-clamp-2 text-sm text-ink-muted">{{ artRequest.message }}</span>
-              </RouterLink>
-            </li>
-          </ul>
-          <p v-else class="mt-4 text-sm text-ink-muted">Nenhuma arte ainda.</p>
         </div>
       </aside>
     </div>
