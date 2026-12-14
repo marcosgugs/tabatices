@@ -1,4 +1,5 @@
 import type { CartItem, Payment, ShippingAddress } from '@/types/cart'
+import type { PanelIconName } from '@/components/PanelIcon.vue'
 
 export type OrderStatus = 'awaiting_art' | 'awaiting_payment' | 'in_production' | 'ready_to_ship' | 'shipped' | 'delivered' | 'canceled'
 
@@ -15,6 +16,8 @@ export interface OrderStatusOption {
   value: OrderStatus
   label: string
   dotClass: string
+  tintClass: string
+  icon: PanelIconName
 }
 
 export interface Customer {

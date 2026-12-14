@@ -14,10 +14,10 @@ export function createAppRouter(history: RouterHistory) {
         component: () => import('@/views/PanelView.vue'),
         meta: { isPanel: true },
         children: [
-          { path: '', name: 'panel-orders', component: () => import('@/views/PanelOrdersView.vue') },
+          { path: '', name: 'panel-dashboard', component: () => import('@/views/PanelDashboardView.vue') },
+          { path: 'pedidos', name: 'panel-orders', component: () => import('@/views/PanelOrdersView.vue') },
           { path: 'pedidos/novo', name: 'panel-order-new', component: () => import('@/views/PanelOrderFormView.vue') },
           { path: 'pedidos/:code', name: 'panel-order', component: () => import('@/views/PanelOrderFormView.vue') },
-          { path: 'resumo', name: 'panel-dashboard', component: () => import('@/views/PanelDashboardView.vue') },
           { path: 'clientes', name: 'panel-customers', component: () => import('@/views/PanelCustomersView.vue') },
           { path: 'clientes/novo', name: 'panel-customer-new', component: () => import('@/views/PanelCustomerFormView.vue') },
           { path: 'clientes/:id', name: 'panel-customer', component: () => import('@/views/PanelCustomerFormView.vue') },

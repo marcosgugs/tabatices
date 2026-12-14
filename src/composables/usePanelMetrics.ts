@@ -2,13 +2,12 @@ import { findProductBySlug } from '@/data/products'
 import { openStatuses, soldStatuses } from '@/data/orderStatuses'
 import { calculateProfit, calculateSubtotal, calculateTotal, countNotebooks } from '@/composables/useOrderSummary'
 import { calculateDiscountAmount } from '@/composables/useDiscount'
-import { describePayment } from '@/composables/usePayment'
 import type { CartItem } from '@/types/cart'
 import type { Customer, OrderStatus, PanelOrder } from '@/types/panel'
 
-export type MetricsPeriodId = 'last_30_days' | 'last_90_days' | 'last_12_months' | 'all_time'
+export type MetricsPeriodId = 'last_30_days' | 'last_90_days' | 'last_12_months' | 'all_time' | 'custom'
 
-type BucketSize = 'week' | 'month'
+type BucketSize = 'day' | 'week' | 'month'
 
 export interface MetricsPeriod {
   id: MetricsPeriodId
@@ -16,11 +15,18 @@ export interface MetricsPeriod {
   days: number | null
   bucketSize: BucketSize
   comparisonLabel: string
+  headlineSuffix: string
 }
 
 export interface PeriodRange {
   start: Date
+  end: Date | null
   previousStart: Date | null
+}
+
+export interface CustomPeriod {
+  period: MetricsPeriod
+  range: PeriodRange
 }
 
 export interface SalesSummary {
@@ -30,6 +36,7 @@ export interface SalesSummary {
   orderCount: number
   averageTicket: number
   discountTotal: number
+  customerCount: number
 }
 
 export interface RankedRow {
@@ -37,11 +44,37 @@ export interface RankedRow {
   value: number
 }
 
+export interface CoverPaperRow {
+  label: string
+  image: string
+  counts: number[]
+  total: number
+}
+
+export interface CoverPaperCombination {
+  label: string
+  image: string
+  paper: string
+  notebookCount: number
+}
+
+export interface NotebookUnit {
+  id: string
+  name: string
+  paper: string
+  orderCode: string
+}
+
 export interface SalesBucket {
   label: string
   description: string
-  notebookCount: number
-  revenue: number
+  summary: SalesSummary
+  notebooks: NotebookUnit[]
+}
+
+export interface ShareSlice {
+  label: string
+  value: number
 }
 
 export interface OpenStatusSummary {
@@ -56,16 +89,24 @@ const dayInMilliseconds = 24 * 60 * 60 * 1000
 const daysPerWeek = 7
 const customProductLabel = 'Capa personalizada'
 const otherRowsLabel = 'Outros'
+const dailyBucketDayLimit = 14
+const weeklyBucketDayLimit = 180
 const dayMonthFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' })
+const dayMonthYearFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+const longDayFormatter = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 const shortMonthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
 const longMonthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
 
 export const metricsPeriods: MetricsPeriod[] = [
-  { id: 'last_30_days', label: '30 dias', days: 30, bucketSize: 'week', comparisonLabel: 'vs 30 dias anteriores' },
-  { id: 'last_90_days', label: '90 dias', days: 90, bucketSize: 'week', comparisonLabel: 'vs 90 dias anteriores' },
-  { id: 'last_12_months', label: '1 ano', days: 365, bucketSize: 'month', comparisonLabel: 'vs ano anterior' },
-  { id: 'all_time', label: 'Tudo', days: null, bucketSize: 'month', comparisonLabel: '' },
+  { id: 'last_30_days', label: '30 dias', days: 30, bucketSize: 'week', comparisonLabel: 'vs 30 dias anteriores', headlineSuffix: 'nos últimos 30 dias' },
+  { id: 'last_90_days', label: '90 dias', days: 90, bucketSize: 'week', comparisonLabel: 'vs 90 dias anteriores', headlineSuffix: 'nos últimos 90 dias' },
+  { id: 'last_12_months', label: '1 ano', days: 365, bucketSize: 'month', comparisonLabel: 'vs ano anterior', headlineSuffix: 'nos últimos 12 meses' },
+  { id: 'all_time', label: 'Tudo', days: null, bucketSize: 'month', comparisonLabel: '', headlineSuffix: 'desde o primeiro pedido' },
 ]
+
+export const customPeriodLabel = 'Datas'
+
+export const paperLabels = ['Pautado', 'Pontilhado', 'Liso']
 
 export function isSold(order: PanelOrder): boolean {
   return soldStatuses.includes(order.status)
@@ -82,11 +123,43 @@ function subtractDays(date: Date, days: number): Date {
 export function findPeriodRange(period: MetricsPeriod, soldOrders: PanelOrder[], now: Date): PeriodRange {
   if (period.days === null) {
     const firstSaleTime = Math.min(now.getTime(), ...soldOrders.map((order) => findOrderDate(order).getTime()))
-    return { start: new Date(firstSaleTime), previousStart: null }
+    return { start: new Date(firstSaleTime), end: null, previousStart: null }
   }
 
   const start = subtractDays(now, period.days)
-  return { start, previousStart: subtractDays(start, period.days) }
+  return { start, end: null, previousStart: subtractDays(start, period.days) }
+}
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days)
+}
+
+function chooseBucketSize(days: number): BucketSize {
+  if (days <= dailyBucketDayLimit) return 'day'
+  return days <= weeklyBucketDayLimit ? 'week' : 'month'
+}
+
+export function buildCustomPeriod(firstDay: Date, lastDay: Date): CustomPeriod {
+  const start = startOfDay(firstDay)
+  const end = addDays(startOfDay(lastDay), 1)
+  const days = Math.round((end.getTime() - start.getTime()) / dayInMilliseconds)
+  const dayLabel = days === 1 ? 'dia anterior' : `${days} dias anteriores`
+
+  return {
+    period: {
+      id: 'custom',
+      label: customPeriodLabel,
+      days,
+      bucketSize: chooseBucketSize(days),
+      comparisonLabel: `vs ${dayLabel}`,
+      headlineSuffix: `de ${dayMonthYearFormatter.format(start)} a ${dayMonthYearFormatter.format(lastDay)}`,
+    },
+    range: { start, end, previousStart: addDays(start, -days) },
+  }
 }
 
 export function filterOrdersInRange(orders: PanelOrder[], start: Date, end?: Date): PanelOrder[] {
@@ -106,6 +179,7 @@ export function summarizeSales(orders: PanelOrder[]): SalesSummary {
     orderCount: orders.length,
     averageTicket: orders.length ? revenue / orders.length : 0,
     discountTotal: orders.reduce((total, order) => total + calculateDiscountAmount(calculateSubtotal(order.items), order.discount), 0),
+    customerCount: new Set(orders.map((order) => order.customerId)).size,
   }
 }
 
@@ -139,24 +213,56 @@ function listNotebookItems(orders: PanelOrder[]): CartItem[] {
   return orders.flatMap((order) => order.items.filter(isNotebook))
 }
 
-export function rankNotebooks(orders: PanelOrder[]): RankedRow[] {
-  return rankTotals(listNotebookItems(orders).map((item) => ({ label: describeNotebook(item), value: item.quantity })))
+export function crossCoversAndPapers(orders: PanelOrder[]): CoverPaperRow[] {
+  const rowsByLabel = new Map<string, CoverPaperRow>()
+
+  listNotebookItems(orders).forEach((item) => {
+    const paperIndex = paperLabels.indexOf(item.paper)
+    if (paperIndex < 0) return
+
+    const label = describeNotebook(item)
+    const row = rowsByLabel.get(label) ?? { label, image: item.image, counts: paperLabels.map(() => 0), total: 0 }
+    row.counts[paperIndex] += item.quantity
+    row.total += item.quantity
+    rowsByLabel.set(label, row)
+  })
+
+  return [...rowsByLabel.values()].sort((first, second) => second.total - first.total)
 }
 
-export function rankPapers(orders: PanelOrder[]): RankedRow[] {
-  return rankTotals(
-    listNotebookItems(orders)
-      .filter((item) => item.paper)
-      .map((item) => ({ label: item.paper, value: item.quantity })),
+export function findTopCombination(rows: CoverPaperRow[]): CoverPaperCombination | null {
+  const combinations = rows.flatMap((row) =>
+    row.counts.map((notebookCount, paperIndex) => ({ label: row.label, image: row.image, paper: paperLabels[paperIndex], notebookCount })),
+  )
+  return combinations.reduce<CoverPaperCombination | null>(
+    (topCombination, combination) => (combination.notebookCount > (topCombination?.notebookCount ?? 0) ? combination : topCombination),
+    null,
   )
 }
 
-export function rankPaymentMethods(orders: PanelOrder[]): RankedRow[] {
-  return rankTotals(orders.map((order) => ({ label: order.payment ? describePayment(order.payment) : 'Não informado', value: 1 })))
+function sumBy<Entry>(entries: Entry[], predicate: (entry: Entry) => boolean, measure: (entry: Entry) => number): number {
+  return entries.filter(predicate).reduce((total, entry) => total + measure(entry), 0)
 }
 
-export function rankDeliveryMethods(orders: PanelOrder[]): RankedRow[] {
-  return rankTotals(orders.map((order) => ({ label: order.deliveryMethod === 'pickup' ? 'Retirada' : 'Envio', value: 1 })))
+export function splitPapers(orders: PanelOrder[]): ShareSlice[] {
+  const items = listNotebookItems(orders)
+  return paperLabels.map((paper) => ({ label: paper, value: sumBy(items, (item) => item.paper === paper, (item) => item.quantity) }))
+}
+
+export function splitPayments(orders: PanelOrder[]): ShareSlice[] {
+  const countOrders = (predicate: (order: PanelOrder) => boolean) => sumBy(orders, predicate, () => 1)
+  return [
+    { label: 'Pix', value: countOrders((order) => order.payment?.method === 'pix') },
+    { label: 'Cartão à vista', value: countOrders((order) => order.payment?.method === 'card' && order.payment.installmentCount === 1) },
+    { label: 'Cartão parcelado', value: countOrders((order) => order.payment?.method === 'card' && order.payment.installmentCount > 1) },
+  ]
+}
+
+export function splitDeliveries(orders: PanelOrder[]): ShareSlice[] {
+  return [
+    { label: 'Envio', value: sumBy(orders, (order) => order.deliveryMethod === 'shipping', () => 1) },
+    { label: 'Retirada', value: sumBy(orders, (order) => order.deliveryMethod === 'pickup', () => 1) },
+  ]
 }
 
 export function rankStates(orders: PanelOrder[], findCustomer: CustomerFinder): RankedRow[] {
@@ -165,10 +271,6 @@ export function rankStates(orders: PanelOrder[], findCustomer: CustomerFinder): 
 
 export function rankCustomersByRevenue(orders: PanelOrder[], findCustomer: CustomerFinder): RankedRow[] {
   return rankTotals(orders.map((order) => ({ label: findCustomer(order.customerId)?.name ?? '—', value: calculateTotal(order) })))
-}
-
-export function countBuyingCustomers(orders: PanelOrder[]): number {
-  return new Set(orders.map((order) => order.customerId)).size
 }
 
 export function countReturningCustomers(periodOrders: PanelOrder[], soldOrders: PanelOrder[]): number {
@@ -187,16 +289,32 @@ export function summarizeOpenOrders(orders: PanelOrder[]): OpenStatusSummary[] {
   })
 }
 
-function startOfBucket(date: Date, bucketSize: BucketSize): Date {
-  if (bucketSize === 'month') return new Date(date.getFullYear(), date.getMonth(), 1)
+function startOfWeek(date: Date): Date {
   const daysSinceMonday = (date.getDay() + daysPerWeek - 1) % daysPerWeek
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - daysSinceMonday)
+  return addDays(date, -daysSinceMonday)
+}
+
+function startOfBucket(date: Date, bucketSize: BucketSize): Date {
+  if (bucketSize === 'day') return startOfDay(date)
+  return bucketSize === 'month' ? new Date(date.getFullYear(), date.getMonth(), 1) : startOfWeek(date)
+}
+
+function listNotebookUnits(orders: PanelOrder[]): NotebookUnit[] {
+  return orders.flatMap((order) =>
+    order.items.filter(isNotebook).flatMap((item) =>
+      Array.from({ length: item.quantity }, (_unused, unitIndex) => ({
+        id: `${order.id}-${item.id}-${unitIndex}`,
+        name: describeNotebook(item),
+        paper: item.paper,
+        orderCode: order.code,
+      })),
+    ),
+  )
 }
 
 function startOfNextBucket(bucketStart: Date, bucketSize: BucketSize): Date {
-  return bucketSize === 'month'
-    ? new Date(bucketStart.getFullYear(), bucketStart.getMonth() + 1, 1)
-    : new Date(bucketStart.getFullYear(), bucketStart.getMonth(), bucketStart.getDate() + daysPerWeek)
+  if (bucketSize === 'month') return new Date(bucketStart.getFullYear(), bucketStart.getMonth() + 1, 1)
+  return addDays(bucketStart, bucketSize === 'day' ? 1 : daysPerWeek)
 }
 
 function labelBucket(bucketStart: Date, bucketSize: BucketSize): Pick<SalesBucket, 'label' | 'description'> {
@@ -204,13 +322,14 @@ function labelBucket(bucketStart: Date, bucketSize: BucketSize): Pick<SalesBucke
     return { label: shortMonthFormatter.format(bucketStart).replace('.', ''), description: longMonthFormatter.format(bucketStart) }
   }
   const dayMonth = dayMonthFormatter.format(bucketStart)
+  if (bucketSize === 'day') return { label: dayMonth, description: longDayFormatter.format(bucketStart) }
   return { label: dayMonth, description: `Semana de ${dayMonth}` }
 }
 
-export function groupSalesByBucket(orders: PanelOrder[], start: Date, now: Date, bucketSize: BucketSize): SalesBucket[] {
+export function groupSalesByBucket(orders: PanelOrder[], start: Date, lastMoment: Date, bucketSize: BucketSize): SalesBucket[] {
   const buckets: SalesBucket[] = []
 
-  for (let bucketStart = startOfBucket(start, bucketSize); bucketStart <= now; bucketStart = startOfNextBucket(bucketStart, bucketSize)) {
+  for (let bucketStart = startOfBucket(start, bucketSize); bucketStart <= lastMoment; bucketStart = startOfNextBucket(bucketStart, bucketSize)) {
     const bucketEnd = startOfNextBucket(bucketStart, bucketSize)
     const bucketOrders = orders.filter((order) => {
       const orderDate = findOrderDate(order)
@@ -219,8 +338,8 @@ export function groupSalesByBucket(orders: PanelOrder[], start: Date, now: Date,
 
     buckets.push({
       ...labelBucket(bucketStart, bucketSize),
-      notebookCount: bucketOrders.reduce((total, order) => total + countNotebooks(order.items), 0),
-      revenue: bucketOrders.reduce((total, order) => total + calculateTotal(order), 0),
+      summary: summarizeSales(bucketOrders),
+      notebooks: listNotebookUnits(bucketOrders),
     })
   }
 

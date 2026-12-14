@@ -1,8 +1,12 @@
 <script setup lang="ts">
-defineProps<{
-  options: string[]
-  label: string
-}>()
+withDefaults(
+  defineProps<{
+    options: string[]
+    label: string
+    size?: 'regular' | 'compact'
+  }>(),
+  { size: 'regular' },
+)
 
 const selectedOption = defineModel<string>({ required: true })
 </script>
@@ -15,8 +19,11 @@ const selectedOption = defineModel<string>({ required: true })
       type="button"
       role="radio"
       :aria-checked="selectedOption === option"
-      class="flex-1 rounded-full px-4 py-2 text-[14px] font-medium transition duration-300 ease-apple"
-      :class="selectedOption === option ? 'bg-white text-ink shadow-[0_1px_4px_rgba(46,58,47,0.12)]' : 'text-ink-muted hover:text-ink'"
+      class="flex-1 rounded-full py-2 text-[14px] font-medium transition duration-300 ease-apple"
+      :class="[
+        size === 'compact' ? 'px-2 whitespace-nowrap sm:px-4' : 'px-4',
+        selectedOption === option ? 'bg-white text-ink shadow-[0_1px_4px_rgba(46,58,47,0.12)]' : 'text-ink-muted hover:text-ink',
+      ]"
       @click="selectedOption = option"
     >
       {{ option }}

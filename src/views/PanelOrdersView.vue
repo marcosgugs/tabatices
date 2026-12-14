@@ -82,10 +82,7 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
 
 <template>
   <div>
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <h1 class="text-4xl font-semibold tracking-[-0.025em] text-forest">Pedidos</h1>
-      <RouterLink :to="{ name: 'panel-order-new' }" class="button-primary">Novo pedido</RouterLink>
-    </div>
+    <h1 class="text-[30px] leading-tight font-extrabold tracking-tight sm:text-[34px]">Pedidos</h1>
 
     <label for="order-search" class="sr-only">Buscar pedido</label>
     <input
@@ -94,7 +91,7 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
       type="search"
       autocomplete="off"
       placeholder="Buscar por número ou nome do cliente"
-      class="field mt-8"
+      class="panel-field mt-8"
     />
 
     <div role="radiogroup" aria-label="Filtrar por status" class="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
@@ -105,7 +102,7 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
         role="radio"
         :aria-checked="statusFilter === filter.value"
         class="shrink-0 rounded-full border px-4 py-2 text-[14px] font-medium transition duration-300 ease-apple"
-        :class="statusFilter === filter.value ? 'border-forest bg-forest text-cream' : 'border-line text-ink-muted hover:border-forest/30 hover:text-ink'"
+        :class="statusFilter === filter.value ? 'border-primary bg-primary text-white' : 'border-hairline bg-surface text-subtle hover:border-primary/40 hover:text-heading'"
         @click="statusFilter = filter.value"
       >
         {{ filter.label }}
@@ -113,32 +110,32 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
       </button>
     </div>
 
-    <p v-if="statusErrorMessage" class="mt-4 text-sm text-terracotta" role="alert">{{ statusErrorMessage }}</p>
+    <p v-if="statusErrorMessage" class="mt-4 text-sm text-negative" role="alert">{{ statusErrorMessage }}</p>
 
-    <ul v-if="visibleOrders.length" class="mt-6 divide-y divide-line border-y border-line">
+    <ul v-if="visibleOrders.length" class="mt-6 space-y-2">
       <li
         v-for="listItem in visibleOrders"
         :key="listItem.order.id"
-        class="flex flex-col gap-5 py-6 sm:flex-row sm:justify-between sm:gap-8"
+        class="flex flex-col gap-5 rounded-2xl bg-surface shadow-card p-5 sm:flex-row sm:justify-between sm:gap-8 sm:p-6"
       >
         <RouterLink :to="{ name: 'panel-order', params: { code: listItem.order.code } }" class="group min-w-0 flex-1">
           <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="text-[15px] font-semibold text-ink transition-colors group-hover:text-terracotta">{{ listItem.order.code }}</span>
+            <span class="text-[15px] font-semibold text-heading transition-colors group-hover:text-primary">{{ listItem.order.code }}</span>
             <OrderStatusBadge :status="listItem.order.status" />
           </span>
-          <span class="mt-1 block text-[15px] text-ink">{{ listItem.customerName }}</span>
-          <span class="mt-1 block text-sm text-ink-muted">
-            {{ formatOrderDate(listItem.order.createdAt) }}
-            <template v-if="listItem.order.payment">· {{ describePayment(listItem.order.payment) }}</template>
+          <span class="mt-1 block text-[15px] text-heading">{{ listItem.customerName }}</span>
+          <span class="mt-1 flex flex-wrap gap-x-4 text-sm text-subtle">
+            <span>{{ formatOrderDate(listItem.order.createdAt) }}</span>
+            <span v-if="listItem.order.payment">{{ describePayment(listItem.order.payment) }}</span>
           </span>
 
           <span v-if="listItem.order.items.length" class="mt-4 flex flex-col gap-2">
             <span v-for="item in listItem.order.items" :key="item.id" class="flex items-center gap-3">
-              <img v-if="item.image" :src="publicAsset(item.image)" alt="" width="32" height="40" class="h-10 w-8 shrink-0 rounded-lg object-cover" />
-              <span v-else class="h-10 w-8 shrink-0 rounded-lg bg-cream-deep" aria-hidden="true"></span>
-              <span class="min-w-0 text-[15px] text-ink">
+              <img v-if="item.image" :src="publicAsset(item.image)" alt="" width="32" height="40" class="h-10 w-8 shrink-0 rounded-[4px] object-cover" />
+              <span v-else class="h-10 w-8 shrink-0 rounded-[4px] bg-canvas" aria-hidden="true"></span>
+              <span class="min-w-0 text-[15px] text-heading">
                 <span class="font-semibold tabular-nums">{{ item.quantity }}x</span> {{ item.name }}
-                <span v-if="item.paper" class="text-ink-muted">· miolo {{ item.paper.toLowerCase() }}</span>
+                <span v-if="item.paper" class="block text-xs text-subtle">Miolo {{ item.paper.toLowerCase() }}</span>
               </span>
             </span>
           </span>
@@ -146,18 +143,18 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
 
         <div class="flex shrink-0 flex-col gap-4 sm:items-end">
           <dl v-if="listItem.order.items.length" class="grid grid-cols-[1fr_auto] gap-x-5 gap-y-1 text-[15px] sm:grid-cols-[auto_auto] sm:text-right">
-            <dt class="text-ink-muted">Pago</dt>
-            <dd class="text-right font-semibold text-ink tabular-nums">{{ formatCurrency(listItem.total) }}</dd>
-            <dt class="text-ink-muted">Lucro</dt>
-            <dd class="text-right font-semibold tabular-nums" :class="listItem.profit < 0 ? 'text-terracotta' : 'text-forest'">{{ formatCurrency(listItem.profit) }}</dd>
-            <dt class="text-ink-muted">Cadernos</dt>
-            <dd class="text-right font-semibold text-ink tabular-nums">{{ listItem.notebookCount }}</dd>
+            <dt class="text-subtle">Pago</dt>
+            <dd class="text-right font-semibold text-heading tabular-nums">{{ formatCurrency(listItem.total) }}</dd>
+            <dt class="text-subtle">Lucro</dt>
+            <dd class="text-right font-semibold tabular-nums" :class="listItem.profit < 0 ? 'text-negative' : 'text-positive'">{{ formatCurrency(listItem.profit) }}</dd>
+            <dt class="text-subtle">Cadernos</dt>
+            <dd class="text-right font-semibold text-heading tabular-nums">{{ listItem.notebookCount }}</dd>
           </dl>
 
           <button
             v-if="listItem.nextStatus"
             type="button"
-            class="button-secondary px-5 py-2.5 text-sm disabled:opacity-40"
+            class="panel-button-quiet px-5 py-2.5 text-sm disabled:opacity-40"
             :disabled="updatingOrderId === listItem.order.id"
             @click="moveToStatus(listItem.order, listItem.nextStatus.value)"
           >
@@ -167,11 +164,11 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
       </li>
     </ul>
 
-    <div v-else class="mt-10 flex flex-col items-center rounded-[32px] bg-white/60 px-6 py-16 text-center">
-      <p class="text-lg font-semibold tracking-tight text-ink">
+    <div v-else class="mt-10 flex flex-col items-center rounded-3xl bg-surface shadow-card px-6 py-16 text-center">
+      <p class="text-lg font-semibold tracking-tight text-heading">
         {{ orders.length ? 'Nenhum pedido encontrado.' : 'Nenhum pedido cadastrado ainda.' }}
       </p>
-      <p class="mt-2 text-ink-muted">
+      <p class="mt-2 text-subtle">
         {{ orders.length ? 'Tente outro número, nome ou status.' : 'Cadastre o primeiro e acompanhe o status por aqui.' }}
       </p>
     </div>

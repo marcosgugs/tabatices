@@ -151,25 +151,25 @@ async function deleteCustomer(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="isCustomerMissing" class="flex flex-col items-center rounded-[32px] bg-white/60 px-6 py-16 text-center">
-    <p class="text-xl font-semibold tracking-tight text-ink">Cliente não encontrado.</p>
-    <RouterLink :to="{ name: 'panel-customers' }" class="button-primary mt-8">Voltar para clientes</RouterLink>
+  <div v-if="isCustomerMissing" class="flex flex-col items-center rounded-3xl bg-surface shadow-card px-6 py-16 text-center">
+    <p class="text-xl font-semibold tracking-tight text-heading">Cliente não encontrado.</p>
+    <RouterLink :to="{ name: 'panel-customers' }" class="panel-button mt-8">Voltar para clientes</RouterLink>
   </div>
 
   <div v-else>
-    <RouterLink :to="backLink.to" class="link-accent text-sm">{{ backLink.label }}</RouterLink>
-    <h1 class="mt-3 text-4xl font-semibold tracking-[-0.025em] text-forest">{{ editedCustomer ? editedCustomer.name : 'Novo cliente' }}</h1>
+    <RouterLink :to="backLink.to" class="panel-link text-sm">{{ backLink.label }}</RouterLink>
+    <h1 class="mt-3 text-[30px] leading-tight font-extrabold tracking-tight sm:text-[34px]">{{ editedCustomer ? editedCustomer.name : 'Novo cliente' }}</h1>
 
     <div class="mt-10 grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
       <form class="min-w-0 space-y-8" novalidate @submit.prevent="save">
         <div class="grid gap-6 sm:grid-cols-2">
           <div>
-            <label for="customer-name" class="text-[15px] font-semibold text-ink">Nome</label>
-            <input id="customer-name" v-model="name" type="text" autocomplete="off" maxlength="120" class="field mt-3" />
+            <label for="customer-name" class="text-[15px] font-semibold text-heading">Nome</label>
+            <input id="customer-name" v-model="name" type="text" autocomplete="off" maxlength="120" class="panel-field mt-3" />
           </div>
 
           <div>
-            <label for="customer-whatsapp" class="text-[15px] font-semibold text-ink">WhatsApp</label>
+            <label for="customer-whatsapp" class="text-[15px] font-semibold text-heading">WhatsApp</label>
             <input
               id="customer-whatsapp"
               :value="whatsapp"
@@ -177,13 +177,13 @@ async function deleteCustomer(): Promise<void> {
               inputmode="numeric"
               autocomplete="off"
               placeholder="(11) 91234-5678"
-              class="field mt-3"
+              class="panel-field mt-3"
               @input="handleWhatsappInput"
             />
           </div>
 
           <div>
-            <label for="customer-cpf" class="text-[15px] font-semibold text-ink">CPF</label>
+            <label for="customer-cpf" class="text-[15px] font-semibold text-heading">CPF</label>
             <input
               id="customer-cpf"
               :value="cpf"
@@ -192,14 +192,14 @@ async function deleteCustomer(): Promise<void> {
               autocomplete="off"
               maxlength="14"
               placeholder="000.000.000-00"
-              class="field mt-3"
+              class="panel-field mt-3"
               @input="handleCpfInput"
             />
           </div>
         </div>
 
         <fieldset>
-          <legend class="text-[15px] font-semibold text-ink">Endereço de entrega</legend>
+          <legend class="text-[15px] font-semibold text-heading">Endereço de entrega</legend>
           <div class="mt-3 grid grid-cols-6 gap-2">
             <label class="col-span-6 sm:col-span-2">
               <span class="sr-only">CEP</span>
@@ -210,90 +210,93 @@ async function deleteCustomer(): Promise<void> {
                 autocomplete="off"
                 maxlength="9"
                 placeholder="CEP"
-                class="field"
+                class="panel-field"
                 @input="handleCepInput"
               />
             </label>
             <label class="col-span-6 sm:col-span-4">
               <span class="sr-only">Rua</span>
-              <input v-model="address.street" type="text" autocomplete="off" placeholder="Rua" class="field" />
+              <input v-model="address.street" type="text" autocomplete="off" placeholder="Rua" class="panel-field" />
             </label>
             <label class="col-span-2">
               <span class="sr-only">Número</span>
-              <input v-model="address.number" type="text" autocomplete="off" placeholder="Número" class="field" />
+              <input v-model="address.number" type="text" autocomplete="off" placeholder="Número" class="panel-field" />
             </label>
             <label class="col-span-4">
               <span class="sr-only">Complemento</span>
-              <input v-model="address.complement" type="text" autocomplete="off" placeholder="Complemento" class="field" />
+              <input v-model="address.complement" type="text" autocomplete="off" placeholder="Complemento" class="panel-field" />
             </label>
             <label class="col-span-6">
               <span class="sr-only">Bairro</span>
-              <input v-model="address.district" type="text" autocomplete="off" placeholder="Bairro" class="field" />
+              <input v-model="address.district" type="text" autocomplete="off" placeholder="Bairro" class="panel-field" />
             </label>
             <label class="col-span-4">
               <span class="sr-only">Cidade</span>
-              <input v-model="address.city" type="text" autocomplete="off" placeholder="Cidade" class="field" />
+              <input v-model="address.city" type="text" autocomplete="off" placeholder="Cidade" class="panel-field" />
             </label>
             <label class="col-span-2">
               <span class="sr-only">Estado</span>
-              <input v-model="address.state" type="text" autocomplete="off" maxlength="2" placeholder="UF" class="field uppercase" />
+              <input v-model="address.state" type="text" autocomplete="off" maxlength="2" placeholder="UF" class="panel-field uppercase" />
             </label>
           </div>
-          <p v-if="cepErrorMessage" class="mt-2 text-sm text-terracotta" role="alert">{{ cepErrorMessage }}</p>
-          <p v-else-if="isLookingUpCep" class="mt-2 text-sm text-ink-muted" role="status">Buscando endereço…</p>
+          <p v-if="cepErrorMessage" class="mt-2 text-sm text-negative" role="alert">{{ cepErrorMessage }}</p>
+          <p v-else-if="isLookingUpCep" class="mt-2 text-sm text-subtle" role="status">Buscando endereço…</p>
         </fieldset>
 
         <div>
-          <label for="customer-notes" class="text-[15px] font-semibold text-ink">Observações</label>
+          <label for="customer-notes" class="text-[15px] font-semibold text-heading">Observações</label>
           <textarea
             id="customer-notes"
             v-model="notes"
             rows="3"
             placeholder="Preferências, como conheceu a loja, combinados…"
-            class="field mt-3 resize-y"
+            class="panel-field mt-3 resize-y"
           ></textarea>
         </div>
 
         <div>
           <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <button type="submit" class="button-primary h-13 w-full text-base sm:w-auto sm:px-10" :disabled="isSaveDisabled">
+            <button type="submit" class="panel-button h-13 w-full text-base sm:w-auto sm:px-10" :disabled="isSaveDisabled">
               {{ isSaving ? 'Salvando…' : 'Salvar cliente' }}
             </button>
             <button
               v-if="editedCustomer"
               type="button"
-              class="text-sm text-ink-muted transition-colors hover:text-terracotta disabled:opacity-40 disabled:hover:text-ink-muted"
+              class="text-sm text-subtle transition-colors hover:text-negative disabled:opacity-40 disabled:hover:text-subtle"
               :disabled="isDeleteDisabled"
               @click="deleteCustomer"
             >
               Excluir cliente
             </button>
           </div>
-          <p v-if="saveErrorMessage" class="mt-3 text-sm text-terracotta" role="alert">{{ saveErrorMessage }}</p>
-          <p v-else-if="pendingRequirement" class="mt-3 text-sm text-ink-muted">{{ pendingRequirement }}</p>
-          <p v-else-if="deletionBlocker" class="mt-3 text-sm text-ink-muted">{{ deletionBlocker }}</p>
+          <p v-if="saveErrorMessage" class="mt-3 text-sm text-negative" role="alert">{{ saveErrorMessage }}</p>
+          <p v-else-if="pendingRequirement" class="mt-3 text-sm text-subtle">{{ pendingRequirement }}</p>
+          <p v-else-if="deletionBlocker" class="mt-3 text-sm text-subtle">{{ deletionBlocker }}</p>
         </div>
       </form>
 
       <aside v-if="editedCustomer" class="min-w-0 lg:sticky lg:top-8 lg:self-start">
-        <div class="rounded-[32px] bg-white/70 p-6 sm:p-8">
+        <div class="rounded-3xl bg-surface shadow-card p-6 sm:p-8">
           <div class="flex items-baseline justify-between gap-3">
-            <h2 class="text-xl font-semibold tracking-tight text-forest">Pedidos</h2>
-            <RouterLink :to="{ name: 'panel-order-new', query: { cliente: editedCustomer.id } }" class="link-accent text-sm">Novo pedido</RouterLink>
+            <h2 class="text-xl font-semibold tracking-tight text-heading">Pedidos</h2>
+            <RouterLink :to="{ name: 'panel-order-new', query: { cliente: editedCustomer.id } }" class="panel-link text-sm">Novo pedido</RouterLink>
           </div>
 
-          <ul v-if="customerOrders.length" class="mt-4 divide-y divide-line">
+          <ul v-if="customerOrders.length" class="mt-4 divide-y divide-hairline">
             <li v-for="order in customerOrders" :key="order.id">
               <RouterLink :to="{ name: 'panel-order', params: { code: order.code } }" class="group flex items-center justify-between gap-3 py-3">
                 <span class="min-w-0">
-                  <span class="block text-[15px] font-semibold text-ink transition-colors group-hover:text-terracotta">{{ order.code }}</span>
-                  <span class="block text-sm text-ink-muted">{{ formatOrderDate(order.createdAt) }} · {{ formatCurrency(calculateTotal(order)) }}</span>
+                  <span class="block text-[15px] font-semibold text-heading transition-colors group-hover:text-primary">{{ order.code }}</span>
+                  <span class="flex flex-wrap gap-x-4 text-sm text-subtle">
+                    <span>{{ formatOrderDate(order.createdAt) }}</span>
+                    <span>{{ formatCurrency(calculateTotal(order)) }}</span>
+                  </span>
                 </span>
                 <OrderStatusBadge :status="order.status" />
               </RouterLink>
             </li>
           </ul>
-          <p v-else class="mt-4 text-sm text-ink-muted">Nenhum pedido ainda.</p>
+          <p v-else class="mt-4 text-sm text-subtle">Nenhum pedido ainda.</p>
         </div>
       </aside>
     </div>

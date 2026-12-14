@@ -12,12 +12,44 @@
   --color-ink: #1f2620;
   --color-ink-muted: #6b6a63;
   --color-line: #e3d8ca;
-  --color-leaf: #3d8050;
+
+  --color-canvas: #f4f5fa;
+  --color-surface: #ffffff;
+  --color-hairline: #e6e8f0;
+  --color-heading: #1f2340;
+  --color-subtle: #6b7189;
+  --color-primary: #5b5bd6;
+  --color-primary-strong: #4a4ac4;
+  --color-primary-soft: #eeeefd;
+  --color-positive: #0f8a5f;
+  --color-negative: #d1435b;
+  --color-page: #fffdf7;
+  --color-chart-1: #5b5bd6;
+  --color-chart-2: #e8661f;
+  --color-chart-3: #00a383;
+  --color-matrix-1: #a5a6ee;
+  --color-matrix-2: #8788e4;
+  --color-matrix-3: #6b6cd9;
+  --color-matrix-4: #5152c8;
+  --color-matrix-5: #3b3ca8;
+  --color-status-art: #7c4ddb;
+  --color-status-payment: #c98a00;
+  --color-status-production: #e0508a;
+  --color-status-ready: #257de0;
+  --color-status-shipped: #00a383;
+  --color-status-delivered: #0f8a5f;
+  --color-status-canceled: #9aa0b4;
+  --color-kraft-1: #b8895a;
+  --color-kraft-2: #a67a4d;
+  --color-kraft-3: #94693f;
 
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', 'Inter',
     system-ui, sans-serif;
   --font-handwritten: 'Caveat', cursive;
+  --font-studio: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(31 35 64 / 0.04), 0 10px 28px -14px rgb(31 35 64 / 0.12);
 
   --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
 }
@@ -72,6 +104,68 @@
   .eyebrow {
     @apply text-xs font-semibold tracking-[0.18em] text-terracotta uppercase;
   }
+
+  .panel-theme {
+    --color-forest: var(--color-primary);
+    --color-forest-soft: var(--color-primary-strong);
+    --color-ink: var(--color-heading);
+    --color-ink-muted: var(--color-subtle);
+    --color-line: var(--color-hairline);
+    --color-cream: var(--color-surface);
+    --color-cream-deep: var(--color-canvas);
+    --color-terracotta: var(--color-primary);
+  }
+
+  .panel-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-[15px] font-semibold text-white transition duration-200 hover:bg-primary-strong active:scale-[0.98] disabled:opacity-40 disabled:hover:bg-primary;
+  }
+
+  .panel-button-quiet {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-hairline bg-surface px-5 py-2.5 text-[15px] font-semibold text-heading transition duration-200 hover:border-primary/40 hover:text-primary active:scale-[0.98] disabled:opacity-40;
+  }
+
+  .panel-link {
+    @apply font-semibold text-primary transition-colors hover:text-primary-strong;
+  }
+
+  .panel-field {
+    @apply w-full min-w-0 rounded-xl border border-hairline bg-surface px-4 py-3 text-[15px] text-heading transition placeholder:text-subtle/70 focus:border-primary/50 focus:ring-4 focus:ring-primary/10 focus:outline-none [&[readonly]]:cursor-default [&[readonly]]:bg-canvas [&[readonly]]:text-subtle;
+  }
+
+  .panel-label {
+    @apply text-sm font-semibold text-heading;
+  }
+}
+
+html:has(.panel-theme),
+html:has(.panel-theme) body {
+  background-color: var(--color-canvas);
+}
+
+.page-edge-lined {
+  background-image: repeating-linear-gradient(to bottom, var(--color-page) 0 1.5px, var(--color-subtle) 1.5px 2.5px);
+}
+
+.page-edge-dotted {
+  background-color: var(--color-page);
+  background-image: radial-gradient(circle, var(--color-heading) 0.7px, transparent 0.9px);
+  background-size: 3px 3px;
+}
+
+@keyframes book-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.book-drop {
+  animation: book-drop 480ms var(--ease-apple) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -83,6 +177,7 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }
