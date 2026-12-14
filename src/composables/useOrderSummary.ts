@@ -37,14 +37,21 @@ export function countNotebooks(items: CartItem[]): number {
   return items.filter((item) => findItemCategory(item) === 'notebook').reduce((total, item) => total + item.quantity, 0)
 }
 
+function sumCosts(costs: Record<string, number>): number {
+  return Object.values(costs).reduce((total, cost) => total + cost, 0)
+}
+
+export const notebookUnitCost = sumCosts(storeConfig.itemCostsByCategory.notebook)
+export const orderCost = sumCosts(storeConfig.orderCosts)
+
 function calculateItemsCost(items: CartItem[]): number {
-  return items.reduce((total, item) => total + storeConfig.unitCostByCategory[findItemCategory(item)] * item.quantity, 0)
+  return items.reduce((total, item) => total + sumCosts(storeConfig.itemCostsByCategory[findItemCategory(item)]) * item.quantity, 0)
 }
 
 export function calculateProfit(order: OrderAmounts): number {
   const paymentBase = buildPaymentBase(order)
   const receivedAmount = order.payment?.method === 'card' ? paymentBase.subtotal + paymentBase.shippingFee : calculateChargedTotal(paymentBase, order.payment)
-  return receivedAmount - order.shippingFee - calculateItemsCost(order.items)
+  return receivedAmount - order.shippingFee - calculateItemsCost(order.items) - orderCost
 }
 
 export function formatOrderDate(isoDate: string): string {

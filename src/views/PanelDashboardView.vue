@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { storeConfig } from '@/config/store'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
 import { findOrderStatus } from '@/data/orderStatuses'
 import { formatCurrency } from '@/composables/useCurrency'
+import { notebookUnitCost, orderCost } from '@/composables/useOrderSummary'
 import { publicAsset } from '@/composables/usePublicAsset'
 import {
   buildCustomPeriod,
@@ -161,7 +161,7 @@ const metricTiles = computed<MetricTile[]>(() => {
   ]
 })
 
-const profitNote = `O lucro desconta ${formatCurrency(storeConfig.unitCostByCategory.notebook)} de custo por caderno, os juros que ficam com a maquininha e o frete.`
+const profitNote = `O lucro desconta ${formatCurrency(notebookUnitCost)} por caderno (caderno, saquinho e caixa), ${formatCurrency(orderCost)} por pedido (etiqueta, seda, caneta e fita), os juros que ficam com a maquininha e o frete.`
 
 const statusCards = computed(() =>
   summarizeOpenOrders(orders.value).map((summary) => ({ ...summary, statusOption: findOrderStatus(summary.status) })),
