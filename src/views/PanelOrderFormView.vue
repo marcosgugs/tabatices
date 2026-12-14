@@ -479,12 +479,12 @@ async function deleteOrder(): Promise<void> {
                 {{ statusOption.label }}
               </button>
             </div>
-            <div v-if="isPaidStatus" class="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end">
-              <div class="sm:w-56">
-                <label for="order-paid-on" class="text-sm font-semibold text-heading">Pagamento confirmado em</label>
-                <input id="order-paid-on" v-model="draft.paidOn" type="date" :max="todayInputValue" class="panel-field mt-2" />
+            <div v-if="isPaidStatus" class="mt-5">
+              <label for="order-paid-on" class="text-sm font-semibold text-heading">Pagamento confirmado em</label>
+              <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+                <input id="order-paid-on" v-model="draft.paidOn" type="date" :max="todayInputValue" class="panel-field sm:w-56" />
+                <DispatchDeadlineNotice v-if="dispatchDeadline" :deadline="dispatchDeadline" />
               </div>
-              <DispatchDeadlineNotice v-if="dispatchDeadline" :deadline="dispatchDeadline" />
             </div>
           </div>
 

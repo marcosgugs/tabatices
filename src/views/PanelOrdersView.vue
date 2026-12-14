@@ -133,7 +133,7 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
             <span>{{ formatOrderDate(listItem.order.createdAt) }}</span>
             <span v-if="listItem.order.payment">{{ describePayment(listItem.order.payment) }}</span>
           </span>
-          <DispatchDeadlineNotice v-if="listItem.dispatchDeadline" :deadline="listItem.dispatchDeadline" class="mt-4" />
+          <DispatchDeadlineNotice v-if="listItem.dispatchDeadline" :deadline="listItem.dispatchDeadline" class="mt-2" />
 
           <span v-if="listItem.order.items.length" class="mt-4 flex flex-col gap-2">
             <span v-for="item in listItem.order.items" :key="item.id" class="flex items-center gap-3">
