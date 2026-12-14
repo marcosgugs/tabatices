@@ -10,6 +10,10 @@ export const orderStatuses: OrderStatusOption[] = [
   { value: 'canceled', label: 'Cancelado', dotClass: 'bg-ink-muted/40' },
 ]
 
+export const soldStatuses: OrderStatus[] = ['in_production', 'ready_to_ship', 'shipped', 'delivered']
+
+export const openStatuses: OrderStatus[] = ['awaiting_art', 'awaiting_payment', 'in_production', 'ready_to_ship', 'shipped']
+
 const statusFlow: OrderStatus[] = ['awaiting_art', 'awaiting_payment', 'in_production', 'ready_to_ship', 'shipped', 'delivered']
 
 export function findOrderStatus(status: OrderStatus): OrderStatusOption {

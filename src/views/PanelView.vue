@@ -8,13 +8,14 @@ import { usePanelOrdersStore } from '@/stores/panelOrders'
 import { publicAsset } from '@/composables/usePublicAsset'
 
 interface PanelSection {
-  id: 'orders' | 'customers'
+  id: 'orders' | 'dashboard' | 'customers'
   label: string
   routeName: string
 }
 
 const sections: PanelSection[] = [
   { id: 'orders', label: 'Pedidos', routeName: 'panel-orders' },
+  { id: 'dashboard', label: 'Resumo', routeName: 'panel-dashboard' },
   { id: 'customers', label: 'Clientes', routeName: 'panel-customers' },
 ]
 
@@ -32,9 +33,12 @@ const connectionErrorMessage = ref('')
 const isDataLoaded = ref(false)
 const loadErrorMessage = ref('')
 
-const activeSectionId = computed<PanelSection['id']>(() =>
-  String(route.name).startsWith('panel-customer') ? 'customers' : 'orders',
-)
+const activeSectionId = computed<PanelSection['id']>(() => {
+  const routeName = String(route.name)
+  if (routeName.startsWith('panel-customer')) return 'customers'
+  if (routeName === 'panel-dashboard') return 'dashboard'
+  return 'orders'
+})
 
 async function loadPanelData(): Promise<void> {
   isDataLoaded.value = false
