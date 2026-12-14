@@ -4,6 +4,9 @@ import { calculateChargedTotal } from '@/composables/usePayment'
 import { applyDiscount } from '@/composables/useDiscount'
 import type { CartItem } from '@/types/cart'
 import type { PanelOrder } from '@/types/panel'
+import type { ProductCategory } from '@/types/product'
+
+type OrderAmounts = Pick<PanelOrder, 'items' | 'shippingFee' | 'discount' | 'payment'>
 
 const orderDateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 
@@ -18,16 +21,30 @@ export function calculateProductionDays(items: CartItem[]): number {
   return itemCount + storeConfig.extraProductionDays + customExtraDays
 }
 
-export function calculateTotal(order: Pick<PanelOrder, 'items' | 'shippingFee' | 'discount' | 'payment'>): number {
-  return calculateChargedTotal({ subtotal: applyDiscount(calculateSubtotal(order.items), order.discount), shippingFee: order.shippingFee }, order.payment)
+function buildPaymentBase(order: OrderAmounts): { subtotal: number; shippingFee: number } {
+  return { subtotal: applyDiscount(calculateSubtotal(order.items), order.discount), shippingFee: order.shippingFee }
 }
 
-function describeItem(item: CartItem): string {
-  return item.paper ? `${item.name} · miolo ${item.paper.toLowerCase()}` : item.name
+export function calculateTotal(order: OrderAmounts): number {
+  return calculateChargedTotal(buildPaymentBase(order), order.payment)
 }
 
-export function describeItems(items: CartItem[]): string {
-  return items.map((item) => `${item.quantity}x ${describeItem(item)}`).join(', ')
+function findItemCategory(item: CartItem): ProductCategory {
+  return findProductBySlug(item.slug)?.category ?? 'notebook'
+}
+
+export function countNotebooks(items: CartItem[]): number {
+  return items.filter((item) => findItemCategory(item) === 'notebook').reduce((total, item) => total + item.quantity, 0)
+}
+
+function calculateItemsCost(items: CartItem[]): number {
+  return items.reduce((total, item) => total + storeConfig.unitCostByCategory[findItemCategory(item)] * item.quantity, 0)
+}
+
+export function calculateProfit(order: OrderAmounts): number {
+  const paymentBase = buildPaymentBase(order)
+  const receivedAmount = order.payment?.method === 'card' ? paymentBase.subtotal + paymentBase.shippingFee : calculateChargedTotal(paymentBase, order.payment)
+  return receivedAmount - order.shippingFee - calculateItemsCost(order.items)
 }
 
 export function formatOrderDate(isoDate: string): string {

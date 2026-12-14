@@ -6,6 +6,7 @@ export const storeConfig = {
   tiktokHandle: 'tabatices.art',
   pixDiscountPercent: 5,
   customerCardFeesPercentByInstallmentCount: [0, 6.09, 7.01, 7.91, 8.8],
+  unitCostByCategory: { notebook: 25, decor: 25 },
   extraProductionDays: 1,
   customProductExtraProductionDays: 3,
   shippingQuoteUrl: 'https://tabatices-frete.tabata-91e.workers.dev/quote',
