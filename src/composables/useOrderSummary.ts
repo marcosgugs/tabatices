@@ -1,6 +1,7 @@
 import { storeConfig } from '@/config/store'
 import { findProductBySlug } from '@/data/products'
 import { calculateChargedTotal } from '@/composables/usePayment'
+import { applyDiscount } from '@/composables/useDiscount'
 import type { CartItem } from '@/types/cart'
 import type { PanelOrder } from '@/types/panel'
 
@@ -17,8 +18,8 @@ export function calculateProductionDays(items: CartItem[]): number {
   return itemCount + storeConfig.extraProductionDays + customExtraDays
 }
 
-export function calculateTotal(order: Pick<PanelOrder, 'items' | 'shippingFee' | 'payment'>): number {
-  return calculateChargedTotal({ subtotal: calculateSubtotal(order.items), shippingFee: order.shippingFee }, order.payment)
+export function calculateTotal(order: Pick<PanelOrder, 'items' | 'shippingFee' | 'discount' | 'payment'>): number {
+  return calculateChargedTotal({ subtotal: applyDiscount(calculateSubtotal(order.items), order.discount), shippingFee: order.shippingFee }, order.payment)
 }
 
 function describeItem(item: CartItem): string {

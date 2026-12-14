@@ -1,6 +1,7 @@
 import { storeConfig } from '@/config/store'
 import { describePaymentDetails } from '@/composables/usePayment'
 import { calculateProductionDays, calculateSubtotal } from '@/composables/useOrderSummary'
+import { applyDiscount } from '@/composables/useDiscount'
 import type { DeliveryMethod, OrderStatus, PanelOrderDraft } from '@/types/panel'
 
 export type CustomerMessageKind =
@@ -18,7 +19,7 @@ export interface CustomerMessageOption {
 
 interface CustomerMessageContext {
   customerName: string
-  order: Pick<PanelOrderDraft, 'items' | 'deliveryMethod' | 'shippingFee' | 'payment' | 'trackingUrl'>
+  order: Pick<PanelOrderDraft, 'items' | 'deliveryMethod' | 'shippingFee' | 'discount' | 'payment' | 'trackingUrl'>
 }
 
 const sharedMessageOptions: CustomerMessageOption[] = [
@@ -100,7 +101,7 @@ function buildArtWithReferenceMessage({ customerName }: CustomerMessageContext):
 
 function buildOrderReceivedMessage({ customerName, order }: CustomerMessageContext): string {
   const paymentLines = order.payment
-    ? ['', `Forma de pagamento: ${describePaymentDetails({ subtotal: calculateSubtotal(order.items), shippingFee: order.shippingFee }, order.payment)}`]
+    ? ['', `Forma de pagamento: ${describePaymentDetails({ subtotal: applyDiscount(calculateSubtotal(order.items), order.discount), shippingFee: order.shippingFee }, order.payment)}`]
     : []
 
   return [

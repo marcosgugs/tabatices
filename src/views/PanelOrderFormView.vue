@@ -12,6 +12,7 @@ import { generateOrderCode } from '@/composables/useWhatsappCheckout'
 import { calculateSubtotal } from '@/composables/useOrderSummary'
 import { parseOrderMessage, type ParsedOrderMessage } from '@/composables/useOrderMessageParser'
 import { calculateChargedTotal, describePaymentAdjustment } from '@/composables/usePayment'
+import { calculateDiscountAmount, describeDiscount, findDiscountProblem } from '@/composables/useDiscount'
 import { formatCpf } from '@/composables/useCpf'
 import { onlyDigits } from '@/composables/useDeliveryLookup'
 import { buildPhoneWhatsappUrl, formatPhone, isValidPhone } from '@/composables/usePhone'
@@ -20,13 +21,15 @@ import SegmentedControl from '@/components/SegmentedControl.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker.vue'
 import IconWhatsapp from '@/components/IconWhatsapp.vue'
-import type { CustomerDraft, DeliveryMethod, PanelOrderDraft } from '@/types/panel'
+import type { CustomerDraft, DeliveryMethod, DiscountType, PanelOrderDraft } from '@/types/panel'
 
 const orderCodePattern = /^[A-Z0-9-]{3,20}$/
 const trackingUrlPattern = /^https?:\/\/\S+$/i
 const halfCent = 0.005
 const deliveryMethodLabels: Record<DeliveryMethod, string> = { shipping: 'Envio', pickup: 'Retirada' }
 const deliveryMethodOptions = Object.values(deliveryMethodLabels)
+const discountTypeLabels: Record<DiscountType, string> = { amount: 'R$', percent: '%' }
+const discountTypeOptions = Object.values(discountTypeLabels)
 
 const route = useRoute()
 const router = useRouter()
@@ -46,6 +49,7 @@ const draft = reactive<PanelOrderDraft>({
   items: editedOrder?.items.map((item) => ({ ...item })) ?? [],
   deliveryMethod: editedOrder?.deliveryMethod ?? 'shipping',
   shippingFee: editedOrder?.shippingFee ?? 0,
+  discount: editedOrder?.discount ? { ...editedOrder.discount } : null,
   payment: editedOrder?.payment ? { ...editedOrder.payment } : null,
   trackingUrl: editedOrder?.trackingUrl ?? '',
   notes: editedOrder?.notes ?? '',
@@ -60,6 +64,8 @@ const messageField = ref<HTMLTextAreaElement | null>(null)
 const importedMessage = ref<ParsedOrderMessage | null>(null)
 const newCustomer = ref<CustomerDraft | null>(null)
 const customerPhone = ref('')
+const discountType = ref<DiscountType>(editedOrder?.discount?.type ?? 'amount')
+const discountInput = ref<number | ''>(editedOrder?.discount?.value ?? '')
 
 const selectedSlug = ref(products[0].slug)
 const selectedPaper = ref('')
@@ -82,7 +88,12 @@ const normalizedTrackingUrl = computed(() => draft.trackingUrl.trim())
 const shippingFeeValue = computed(() => Number(draft.shippingFee) || 0)
 const subtotal = computed(() => calculateSubtotal(draft.items))
 const total = computed(() => subtotal.value + shippingFeeValue.value)
-const paymentBase = computed(() => ({ subtotal: subtotal.value, shippingFee: shippingFeeValue.value }))
+const discountAmount = computed(() => calculateDiscountAmount(subtotal.value, draft.discount))
+const discountedSubtotal = computed(() => subtotal.value - discountAmount.value)
+const discountAdjustment = computed(() =>
+  draft.discount && discountAmount.value > 0 ? { label: describeDiscount(draft.discount), amount: -discountAmount.value } : null,
+)
+const paymentBase = computed(() => ({ subtotal: discountedSubtotal.value, shippingFee: shippingFeeValue.value }))
 const chargedTotal = computed(() => calculateChargedTotal(paymentBase.value, draft.payment))
 const paymentAdjustment = computed(() => describePaymentAdjustment(paymentBase.value, draft.payment))
 const pendingNewCustomer = computed(() => (draft.customerId ? null : newCustomer.value))
@@ -97,6 +108,13 @@ const deliveryMethodLabel = computed({
   get: () => deliveryMethodLabels[draft.deliveryMethod],
   set: (label: string) => {
     draft.deliveryMethod = label === deliveryMethodLabels.pickup ? 'pickup' : 'shipping'
+  },
+})
+
+const discountTypeLabel = computed({
+  get: () => discountTypeLabels[discountType.value],
+  set: (label: string) => {
+    discountType.value = label === discountTypeLabels.percent ? 'percent' : 'amount'
   },
 })
 
@@ -148,6 +166,9 @@ const pendingRequirement = computed(() => {
   }
   if (draft.items.length === 0) return 'Adicione pelo menos um item.'
   if (Number(draft.shippingFee) < 0) return 'Confira o valor do frete.'
+  if (Number(discountInput.value) < 0) return 'Confira o valor do desconto.'
+  const discountProblem = findDiscountProblem(subtotal.value, draft.discount)
+  if (discountProblem) return discountProblem
   if (normalizedTrackingUrl.value && !trackingUrlPattern.test(normalizedTrackingUrl.value)) return 'Confira o link de rastreio (deve começar com https://).'
   return ''
 })
@@ -177,6 +198,10 @@ watch(
     selectedMessageKind.value = findMessageKindForStatus(status, deliveryMethod)
   },
 )
+
+watch([discountType, discountInput], ([type, value]) => {
+  draft.discount = Number(value) > 0 ? { type, value: Number(value) } : null
+})
 
 watch(isPastingMessage, async (isPasting) => {
   if (!isPasting) return
@@ -560,15 +585,36 @@ async function deleteOrder(): Promise<void> {
               class="field mt-3"
             />
 
+            <label for="order-discount" class="mt-6 block text-[15px] font-semibold text-ink">Desconto</label>
+            <div class="mt-3 flex items-center gap-2">
+              <div class="w-28 shrink-0">
+                <SegmentedControl v-model="discountTypeLabel" :options="discountTypeOptions" label="Tipo de desconto" />
+              </div>
+              <input
+                id="order-discount"
+                v-model.number="discountInput"
+                type="number"
+                min="0"
+                step="0.01"
+                inputmode="decimal"
+                placeholder="Sem desconto"
+                class="field"
+              />
+            </div>
+
             <fieldset class="mt-6">
               <legend class="text-[15px] font-semibold text-ink">Pagamento</legend>
-              <PaymentMethodPicker v-model="draft.payment" :subtotal="subtotal" :shipping-fee="shippingFeeValue" class="mt-3" />
+              <PaymentMethodPicker v-model="draft.payment" :subtotal="discountedSubtotal" :shipping-fee="shippingFeeValue" class="mt-3" />
             </fieldset>
 
             <dl class="mt-8 space-y-3 border-t border-line pt-6 text-[15px]">
               <div class="flex justify-between">
                 <dt class="text-ink-muted">Itens</dt>
                 <dd class="text-ink">{{ formatCurrency(subtotal) }}</dd>
+              </div>
+              <div v-if="discountAdjustment" class="flex justify-between">
+                <dt class="text-ink-muted">{{ discountAdjustment.label }}</dt>
+                <dd class="text-terracotta">{{ formatCurrency(discountAdjustment.amount) }}</dd>
               </div>
               <div class="flex justify-between">
                 <dt class="text-ink-muted">Frete</dt>

@@ -4,6 +4,13 @@ export type OrderStatus = 'awaiting_art' | 'awaiting_payment' | 'in_production' 
 
 export type DeliveryMethod = 'shipping' | 'pickup'
 
+export type DiscountType = 'amount' | 'percent'
+
+export interface Discount {
+  type: DiscountType
+  value: number
+}
+
 export interface OrderStatusOption {
   value: OrderStatus
   label: string
@@ -30,6 +37,7 @@ export interface PanelOrder {
   items: CartItem[]
   deliveryMethod: DeliveryMethod
   shippingFee: number
+  discount: Discount | null
   payment: Payment | null
   trackingUrl: string
   notes: string
