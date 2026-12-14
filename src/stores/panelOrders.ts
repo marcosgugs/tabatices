@@ -2,13 +2,14 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import type { PostgrestError } from '@supabase/supabase-js'
 import { useSupabase } from '@/composables/useSupabase'
+import { resolvePaidOn } from '@/composables/useDispatchDeadline'
 import type { Payment } from '@/types/cart'
 import type { Database } from '@/types/database'
 import type { Discount, OrderStatus, PanelOrder, PanelOrderDraft } from '@/types/panel'
 
 type OrderTable = Database['public']['Tables']['orders']
 
-const orderColumns = 'id, code, customer_id, status, items, delivery_method, shipping_fee, discount_type, discount_value, payment_method, installment_count, tracking_url, notes, created_at'
+const orderColumns = 'id, code, customer_id, status, items, delivery_method, shipping_fee, discount_type, discount_value, payment_method, installment_count, tracking_url, notes, paid_on, created_at'
 const uniqueViolationCode = '23505'
 
 function toPayment(row: OrderTable['Row']): Payment | null {
@@ -34,6 +35,7 @@ function toPanelOrder(row: OrderTable['Row']): PanelOrder {
     payment: toPayment(row),
     trackingUrl: row.tracking_url,
     notes: row.notes,
+    paidOn: row.paid_on,
     createdAt: row.created_at,
   }
 }
@@ -52,6 +54,7 @@ function toOrderInsert(draft: PanelOrderDraft): OrderTable['Insert'] {
     installment_count: draft.payment?.method === 'card' ? draft.payment.installmentCount : null,
     tracking_url: draft.trackingUrl,
     notes: draft.notes,
+    paid_on: draft.paidOn,
   }
 }
 
@@ -87,7 +90,9 @@ export const usePanelOrdersStore = defineStore('panelOrders', () => {
   }
 
   async function updateStatus(id: string, status: OrderStatus): Promise<void> {
-    const { data, error } = await useSupabase().from('orders').update({ status }).eq('id', id).select(orderColumns).single()
+    const currentPaidOn = orders.value.find((order) => order.id === id)?.paidOn ?? null
+    const paidOn = resolvePaidOn(status, currentPaidOn, new Date())
+    const { data, error } = await useSupabase().from('orders').update({ status, paid_on: paidOn }).eq('id', id).select(orderColumns).single()
     if (error) throw new Error('Não foi possível mudar o status. Tente de novo.')
     replaceOrder(toPanelOrder(data))
   }

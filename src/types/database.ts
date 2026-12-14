@@ -25,6 +25,7 @@ type OrderRow = {
   installment_count: number | null
   tracking_url: string
   notes: string
+  paid_on: string | null
   created_at: string
 }
 

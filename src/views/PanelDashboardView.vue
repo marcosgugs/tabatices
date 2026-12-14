@@ -6,6 +6,7 @@ import { usePanelOrdersStore } from '@/stores/panelOrders'
 import { findOrderStatus } from '@/data/orderStatuses'
 import { formatCurrency } from '@/composables/useCurrency'
 import { notebookUnitCost, orderCost } from '@/composables/useOrderSummary'
+import { parseDateInputValue, toDateInputValue } from '@/composables/useDateInput'
 import { publicAsset } from '@/composables/usePublicAsset'
 import {
   buildCustomPeriod,
@@ -58,7 +59,6 @@ const matrixRowLimit = 8
 const customerRankingLimit = 5
 const unchangedThreshold = 0.5
 const defaultCustomDays = 29
-const datePartLength = 2
 const integerFormatter = new Intl.NumberFormat('pt-BR')
 const percentFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
 const todayFormatter = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -71,18 +71,6 @@ const { orders } = storeToRefs(usePanelOrdersStore())
 
 const now = new Date()
 const todayLabel = todayFormatter.format(now)
-
-function toDateInputValue(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(datePartLength, '0')
-  const day = String(date.getDate()).padStart(datePartLength, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
-function parseDateInputValue(value: string): Date | null {
-  const [year, month, day] = value.split('-').map(Number)
-  if (!year || !month || !day) return null
-  return new Date(year, month - 1, day)
-}
 
 const todayInputValue = toDateInputValue(now)
 const periodLabels = [...metricsPeriods.map((period) => period.label), customPeriodLabel]

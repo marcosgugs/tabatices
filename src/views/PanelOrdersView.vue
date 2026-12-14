@@ -9,7 +9,9 @@ import { calculateProfit, calculateTotal, countNotebooks, formatOrderDate } from
 import { publicAsset } from '@/composables/usePublicAsset'
 import { describePayment } from '@/composables/usePayment'
 import { matchesSearch } from '@/composables/useTextSearch'
+import { findDispatchDeadline, type DispatchDeadline } from '@/composables/useDispatchDeadline'
 import OrderStatusBadge from '@/components/OrderStatusBadge.vue'
+import DispatchDeadlineNotice from '@/components/DispatchDeadlineNotice.vue'
 import type { OrderStatus, OrderStatusOption, PanelOrder } from '@/types/panel'
 
 type StatusFilter = OrderStatus | 'all'
@@ -27,11 +29,13 @@ interface OrderListItem {
   total: number
   profit: number
   notebookCount: number
+  dispatchDeadline: DispatchDeadline | null
 }
 
 const customersStore = useCustomersStore()
 const panelOrdersStore = usePanelOrdersStore()
 const { orders } = storeToRefs(panelOrdersStore)
+const today = new Date()
 
 const searchTerm = ref('')
 const statusFilter = ref<StatusFilter>('all')
@@ -47,6 +51,7 @@ const searchedOrders = computed<OrderListItem[]>(() =>
       total: calculateTotal(order),
       profit: calculateProfit(order),
       notebookCount: countNotebooks(order.items),
+      dispatchDeadline: findDispatchDeadline(order, today),
     }))
     .filter((listItem) => matchesSearch(searchTerm.value, [listItem.order.code, listItem.customerName])),
 )
@@ -128,6 +133,7 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
             <span>{{ formatOrderDate(listItem.order.createdAt) }}</span>
             <span v-if="listItem.order.payment">{{ describePayment(listItem.order.payment) }}</span>
           </span>
+          <DispatchDeadlineNotice v-if="listItem.dispatchDeadline" :deadline="listItem.dispatchDeadline" class="mt-4" />
 
           <span v-if="listItem.order.items.length" class="mt-4 flex flex-col gap-2">
             <span v-for="item in listItem.order.items" :key="item.id" class="flex items-center gap-3">

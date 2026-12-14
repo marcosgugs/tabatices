@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
 import { findProductBySlug, products } from '@/data/products'
-import { orderStatuses } from '@/data/orderStatuses'
+import { orderStatuses, soldStatuses } from '@/data/orderStatuses'
 import { formatCurrency } from '@/composables/useCurrency'
 import { publicAsset } from '@/composables/usePublicAsset'
 import { generateOrderCode } from '@/composables/useWhatsappCheckout'
@@ -14,6 +14,8 @@ import { parseOrderMessage, type ParsedOrderMessage } from '@/composables/useOrd
 import { calculateChargedTotal, describePaymentAdjustment } from '@/composables/usePayment'
 import { calculateDiscountAmount, describeDiscount, findDiscountProblem } from '@/composables/useDiscount'
 import { formatCpf } from '@/composables/useCpf'
+import { toDateInputValue } from '@/composables/useDateInput'
+import { findDispatchDeadline, resolvePaidOn } from '@/composables/useDispatchDeadline'
 import { onlyDigits } from '@/composables/useDeliveryLookup'
 import { buildPhoneWhatsappUrl, formatPhone, isValidPhone } from '@/composables/usePhone'
 import { buildCustomerMessage, findCustomerMessageOptions, findMessageKindForStatus } from '@/composables/useCustomerMessages'
@@ -21,6 +23,7 @@ import SegmentedControl from '@/components/SegmentedControl.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker.vue'
 import IconWhatsapp from '@/components/IconWhatsapp.vue'
+import DispatchDeadlineNotice from '@/components/DispatchDeadlineNotice.vue'
 import type { CustomerDraft, DeliveryMethod, DiscountType, PanelOrderDraft } from '@/types/panel'
 
 const orderCodePattern = /^[A-Z0-9-]{3,20}$/
@@ -36,6 +39,8 @@ const router = useRouter()
 const customersStore = useCustomersStore()
 const { customers } = storeToRefs(customersStore)
 const panelOrdersStore = usePanelOrdersStore()
+const today = new Date()
+const todayInputValue = toDateInputValue(today)
 
 const isEditing = route.name === 'panel-order'
 const editedOrder = isEditing ? panelOrdersStore.findOrderByCode(String(route.params.code)) : undefined
@@ -53,6 +58,7 @@ const draft = reactive<PanelOrderDraft>({
   payment: editedOrder?.payment ? { ...editedOrder.payment } : null,
   trackingUrl: editedOrder?.trackingUrl ?? '',
   notes: editedOrder?.notes ?? '',
+  paidOn: editedOrder?.paidOn ?? null,
 })
 
 const selectedMessageKind = ref(findMessageKindForStatus(draft.status, draft.deliveryMethod))
@@ -96,6 +102,8 @@ const discountAdjustment = computed(() =>
 const paymentBase = computed(() => ({ subtotal: discountedSubtotal.value, shippingFee: shippingFeeValue.value }))
 const chargedTotal = computed(() => calculateChargedTotal(paymentBase.value, draft.payment))
 const paymentAdjustment = computed(() => describePaymentAdjustment(paymentBase.value, draft.payment))
+const isPaidStatus = computed(() => soldStatuses.includes(draft.status))
+const dispatchDeadline = computed(() => findDispatchDeadline(draft, today))
 const pendingNewCustomer = computed(() => (draft.customerId ? null : newCustomer.value))
 const hasPendingCustomerDetails = computed(() => Boolean(pendingNewCustomer.value?.address || pendingNewCustomer.value?.cpf))
 const selectedCustomer = computed(() => customersStore.findCustomer(draft.customerId))
@@ -165,6 +173,7 @@ const pendingRequirement = computed(() => {
     return customerPhone.value ? 'Confira o WhatsApp do cliente com DDD.' : 'Informe o WhatsApp do cliente.'
   }
   if (draft.items.length === 0) return 'Adicione pelo menos um item.'
+  if (isPaidStatus.value && !draft.paidOn) return 'Informe a data em que o pagamento foi confirmado.'
   if (Number(draft.shippingFee) < 0) return 'Confira o valor do frete.'
   if (Number(discountInput.value) < 0) return 'Confira o valor do desconto.'
   const discountProblem = findDiscountProblem(subtotal.value, draft.discount)
@@ -196,6 +205,13 @@ watch(
   [() => draft.status, () => draft.deliveryMethod],
   ([status, deliveryMethod]) => {
     selectedMessageKind.value = findMessageKindForStatus(status, deliveryMethod)
+  },
+)
+
+watch(
+  () => draft.status,
+  (status) => {
+    draft.paidOn = resolvePaidOn(status, draft.paidOn, today)
   },
 )
 
@@ -315,6 +331,7 @@ async function save(): Promise<void> {
       shippingFee: shippingFeeValue.value,
       trackingUrl: normalizedTrackingUrl.value,
       notes: draft.notes.trim(),
+      paidOn: draft.paidOn || null,
     }
 
     if (editedOrder) await panelOrdersStore.updateOrder(editedOrder.id, orderDraft)
@@ -461,6 +478,13 @@ async function deleteOrder(): Promise<void> {
                 <span class="size-2 rounded-full" :class="statusOption.dotClass" aria-hidden="true"></span>
                 {{ statusOption.label }}
               </button>
+            </div>
+            <div v-if="isPaidStatus" class="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end">
+              <div class="sm:w-56">
+                <label for="order-paid-on" class="text-sm font-semibold text-heading">Pagamento confirmado em</label>
+                <input id="order-paid-on" v-model="draft.paidOn" type="date" :max="todayInputValue" class="panel-field mt-2" />
+              </div>
+              <DispatchDeadlineNotice v-if="dispatchDeadline" :deadline="dispatchDeadline" />
             </div>
           </div>
 
