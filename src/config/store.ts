@@ -23,7 +23,7 @@ export const storeConfig = {
       { maxItemCount: 2, length: 27, width: 17, height: 3.5 },
       { maxItemCount: 7, length: 27, width: 17.5, height: 9 },
     ],
-    weightsInKgByItemCount: [0.338, 0.6, 0.8, 1, 1.5, 1.7, 1.9],
+    weightsInKgByItemCount: [0.488, 0.75, 0.95, 1.15, 1.65, 1.85, 2.05],
   },
   pickup: {
     location: 'Bosque dos Eucaliptos',
