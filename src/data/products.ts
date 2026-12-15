@@ -8,10 +8,10 @@ const defaultPaperOptions: ProductOption[] = [
     imageAlt: 'Miolo pautado com linhas horizontais e marcador de cetim preto',
   },
   {
-    label: 'Pontilhado',
+    label: 'Pontado',
     priceDelta: 0,
-    image: 'images/miolo-pontilhado.webp',
-    imageAlt: 'Miolo pontilhado com grade de pontos e marcador de cetim preto',
+    image: 'images/miolo-pontado.webp',
+    imageAlt: 'Miolo pontado com grade de pontos e marcador de cetim preto',
   },
   {
     label: 'Liso',

@@ -21,7 +21,7 @@ const dropDelayPerColumn = 45
 const maxDropDelay = 1100
 const pageEdgeClassByPaper: Record<string, string> = {
   Pautado: 'page-edge-lined',
-  Pontilhado: 'page-edge-dotted',
+  Pontado: 'page-edge-dotted',
 }
 
 function hashText(text: string): number {
@@ -123,7 +123,7 @@ const columns = computed(() => {
       </span>
       <span class="flex items-center gap-2">
         <span class="h-2.5 w-3.5 rounded-[2px] page-edge-dotted ring-1 ring-hairline" aria-hidden="true"></span>
-        Miolo pontilhado
+        Miolo pontado
       </span>
       <span class="flex items-center gap-2">
         <span class="h-2.5 w-3.5 rounded-[2px] bg-page ring-1 ring-hairline" aria-hidden="true"></span>

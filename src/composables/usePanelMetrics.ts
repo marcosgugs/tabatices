@@ -106,7 +106,7 @@ export const metricsPeriods: MetricsPeriod[] = [
 
 export const customPeriodLabel = 'Datas'
 
-export const paperLabels = ['Pautado', 'Pontilhado', 'Liso']
+export const paperLabels = ['Pautado', 'Pontado', 'Liso']
 
 export function isSold(order: PanelOrder): boolean {
   return soldStatuses.includes(order.status)

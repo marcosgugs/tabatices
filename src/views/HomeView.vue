@@ -8,7 +8,7 @@ import { publicAsset } from '@/composables/usePublicAsset'
 const orderSteps = [
   {
     title: 'Escolha sua capa',
-    description: 'Escolha a ilustração que mais combina com você e o tipo de miolo: pautado, pontilhado ou liso.',
+    description: 'Escolha a ilustração que mais combina com você e o tipo de miolo: pautado, pontado ou liso.',
   },
   {
     title: 'Faça seu pedido',
