@@ -45,6 +45,7 @@ export interface PanelOrder {
   trackingUrl: string
   notes: string
   paidOn: string | null
+  pickupOn: string | null
   createdAt: string
 }
 

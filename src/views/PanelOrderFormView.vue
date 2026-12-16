@@ -59,6 +59,7 @@ const draft = reactive<PanelOrderDraft>({
   trackingUrl: editedOrder?.trackingUrl ?? '',
   notes: editedOrder?.notes ?? '',
   paidOn: editedOrder?.paidOn ?? null,
+  pickupOn: editedOrder?.pickupOn ?? null,
 })
 
 const selectedMessageKind = ref(findMessageKindForStatus(draft.status, draft.deliveryMethod))
@@ -103,6 +104,7 @@ const paymentBase = computed(() => ({ subtotal: discountedSubtotal.value, shippi
 const chargedTotal = computed(() => calculateChargedTotal(paymentBase.value, draft.payment))
 const paymentAdjustment = computed(() => describePaymentAdjustment(paymentBase.value, draft.payment))
 const isPaidStatus = computed(() => soldStatuses.includes(draft.status))
+const isPickupDelivery = computed(() => draft.deliveryMethod === 'pickup')
 const dispatchDeadline = computed(() => findDispatchDeadline(draft, today))
 const pendingNewCustomer = computed(() => (draft.customerId ? null : newCustomer.value))
 const hasPendingCustomerDetails = computed(() => Boolean(pendingNewCustomer.value?.address || pendingNewCustomer.value?.cpf))
@@ -332,6 +334,7 @@ async function save(): Promise<void> {
       trackingUrl: normalizedTrackingUrl.value,
       notes: draft.notes.trim(),
       paidOn: draft.paidOn || null,
+      pickupOn: isPickupDelivery.value ? draft.pickupOn || null : null,
     }
 
     if (editedOrder) await panelOrdersStore.updateOrder(editedOrder.id, orderDraft)
@@ -597,6 +600,12 @@ async function deleteOrder(): Promise<void> {
           <div class="rounded-3xl bg-surface shadow-card p-6 sm:p-8">
             <p class="text-[15px] font-semibold text-heading">Entrega</p>
             <SegmentedControl v-model="deliveryMethodLabel" :options="deliveryMethodOptions" label="Entrega" class="mt-3" />
+
+            <template v-if="isPickupDelivery">
+              <label for="order-pickup-on" class="mt-6 block text-[15px] font-semibold text-heading">Data da retirada</label>
+              <input id="order-pickup-on" v-model="draft.pickupOn" type="date" class="panel-field mt-3" />
+              <p class="mt-2 text-sm text-subtle">Com a data preenchida, o prazo de entrega passa a ser ela.</p>
+            </template>
 
             <label for="order-shipping" class="mt-6 block text-[15px] font-semibold text-heading">Frete</label>
             <input

@@ -26,6 +26,7 @@ type OrderRow = {
   tracking_url: string
   notes: string
   paid_on: string | null
+  pickup_on: string | null
   created_at: string
 }
 

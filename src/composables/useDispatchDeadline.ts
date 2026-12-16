@@ -14,7 +14,7 @@ export interface DispatchDeadline {
   icon: PanelIconName
 }
 
-type DeadlineOrder = Pick<PanelOrder, 'status' | 'items' | 'deliveryMethod' | 'paidOn'>
+type DeadlineOrder = Pick<PanelOrder, 'status' | 'items' | 'deliveryMethod' | 'paidOn' | 'pickupOn'>
 
 const weekendDays = [0, 6]
 const soonDayLimit = 2
@@ -57,14 +57,20 @@ function findUrgency(remainingDayCount: number): DeadlineUrgency {
   return remainingDayCount <= soonDayLimit ? 'soon' : 'planned'
 }
 
+function findDeadlineDate(order: DeadlineOrder, isPickup: boolean): Date | null {
+  const pickupDate = isPickup && order.pickupOn ? parseDateInputValue(order.pickupOn) : null
+  if (pickupDate) return pickupDate
+  const paidDate = order.paidOn ? parseDateInputValue(order.paidOn) : null
+  return paidDate ? addBusinessDays(paidDate, calculateProductionDays(order.items)) : null
+}
+
 export function findDispatchDeadline(order: DeadlineOrder, today: Date): DispatchDeadline | null {
   if (!dispatchPendingStatuses.includes(order.status)) return null
-  const paidDate = order.paidOn ? parseDateInputValue(order.paidOn) : null
-  if (!paidDate) return null
-
-  const deadline = addBusinessDays(paidDate, calculateProductionDays(order.items))
-  const remainingDayCount = Math.round((deadline.getTime() - startOfDay(today).getTime()) / millisecondsPerDay)
   const isPickup = order.deliveryMethod === 'pickup'
+  const deadline = findDeadlineDate(order, isPickup)
+  if (!deadline) return null
+
+  const remainingDayCount = Math.round((deadline.getTime() - startOfDay(today).getTime()) / millisecondsPerDay)
 
   return {
     actionLabel: isPickup ? 'Entregar até' : 'Despachar até',
