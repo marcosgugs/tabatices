@@ -38,7 +38,7 @@ const { orders } = storeToRefs(panelOrdersStore)
 const today = new Date()
 
 const searchTerm = ref('')
-const statusFilter = ref<StatusFilter>('all')
+const selectedStatuses = ref<OrderStatus[]>([])
 const updatingOrderId = ref<string | null>(null)
 const statusErrorMessage = ref('')
 
@@ -66,10 +66,24 @@ const statusFilters = computed<StatusFilterOption[]>(() => [
 ])
 
 const visibleOrders = computed(() =>
-  statusFilter.value === 'all'
-    ? searchedOrders.value
-    : searchedOrders.value.filter((listItem) => listItem.order.status === statusFilter.value),
+  selectedStatuses.value.length
+    ? searchedOrders.value.filter((listItem) => selectedStatuses.value.includes(listItem.order.status))
+    : searchedOrders.value,
 )
+
+function isFilterSelected(filter: StatusFilter): boolean {
+  return filter === 'all' ? selectedStatuses.value.length === 0 : selectedStatuses.value.includes(filter)
+}
+
+function toggleFilter(filter: StatusFilter): void {
+  if (filter === 'all') {
+    selectedStatuses.value = []
+    return
+  }
+  selectedStatuses.value = isFilterSelected(filter)
+    ? selectedStatuses.value.filter((selectedStatus) => selectedStatus !== filter)
+    : [...selectedStatuses.value, filter]
+}
 
 async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<void> {
   updatingOrderId.value = order.id
@@ -99,16 +113,15 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
       class="panel-field mt-8"
     />
 
-    <div role="radiogroup" aria-label="Filtrar por status" class="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+    <div role="group" aria-label="Filtrar por status" class="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
       <button
         v-for="filter in statusFilters"
         :key="filter.value"
         type="button"
-        role="radio"
-        :aria-checked="statusFilter === filter.value"
+        :aria-pressed="isFilterSelected(filter.value)"
         class="shrink-0 rounded-full border px-4 py-2 text-[14px] font-medium transition duration-300 ease-apple"
-        :class="statusFilter === filter.value ? 'border-primary bg-primary text-white' : 'border-hairline bg-surface text-subtle hover:border-primary/40 hover:text-heading'"
-        @click="statusFilter = filter.value"
+        :class="isFilterSelected(filter.value) ? 'border-primary bg-primary text-white' : 'border-hairline bg-surface text-subtle hover:border-primary/40 hover:text-heading'"
+        @click="toggleFilter(filter.value)"
       >
         {{ filter.label }}
         <span class="ml-1 tabular-nums opacity-70">{{ filter.count }}</span>
