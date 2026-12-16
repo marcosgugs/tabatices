@@ -637,7 +637,13 @@ async function deleteOrder(): Promise<void> {
 
             <fieldset class="mt-6">
               <legend class="text-[15px] font-semibold text-heading">Pagamento</legend>
-              <PaymentMethodPicker v-model="draft.payment" :subtotal="discountedSubtotal" :shipping-fee="shippingFeeValue" class="mt-3" />
+              <PaymentMethodPicker
+                v-model="draft.payment"
+                :subtotal="discountedSubtotal"
+                :shipping-fee="shippingFeeValue"
+                allows-pix-without-discount
+                class="mt-3"
+              />
             </fieldset>
 
             <dl class="mt-8 space-y-3 border-t border-hairline pt-6 text-[15px]">

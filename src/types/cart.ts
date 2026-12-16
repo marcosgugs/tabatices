@@ -16,7 +16,7 @@ export interface ShippingOption {
   deliveryDays: number | null
 }
 
-export type Payment = { method: 'pix' } | { method: 'card'; installmentCount: number }
+export type Payment = { method: 'pix' } | { method: 'pix_without_discount' } | { method: 'card'; installmentCount: number }
 
 export type PaymentMethod = Payment['method']
 

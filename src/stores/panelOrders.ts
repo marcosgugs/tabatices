@@ -14,7 +14,7 @@ const uniqueViolationCode = '23505'
 
 function toPayment(row: OrderTable['Row']): Payment | null {
   if (row.payment_method === 'card' && row.installment_count) return { method: 'card', installmentCount: row.installment_count }
-  if (row.payment_method === 'pix') return { method: 'pix' }
+  if (row.payment_method === 'pix' || row.payment_method === 'pix_without_discount') return { method: row.payment_method }
   return null
 }
 

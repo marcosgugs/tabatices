@@ -2,27 +2,60 @@
 import { computed } from 'vue'
 import { storeConfig } from '@/config/store'
 import { formatCurrency } from '@/composables/useCurrency'
-import { applyPixDiscount, calculateCardInstallments } from '@/composables/usePayment'
-import type { Payment } from '@/types/cart'
+import { calculateCardInstallments, calculateChargedTotal } from '@/composables/usePayment'
+import type { Payment, PaymentMethod } from '@/types/cart'
 
-const props = defineProps<{
-  subtotal: number
-  shippingFee: number
-}>()
+type PixMethod = Exclude<PaymentMethod, 'card'>
+
+interface PixOption {
+  method: PixMethod
+  note: string
+  noteClass: string
+  total: number
+}
+
+const props = withDefaults(
+  defineProps<{
+    subtotal: number
+    shippingFee: number
+    allowsPixWithoutDiscount?: boolean
+  }>(),
+  { allowsPixWithoutDiscount: false },
+)
 
 const payment = defineModel<Payment | null>({ required: true })
 
 const selectedOptionClass = 'border-forest bg-forest/[0.04]'
 const idleOptionClass = 'border-line hover:border-forest/30'
 
-const pixTotal = computed(() => applyPixDiscount(props.subtotal) + props.shippingFee)
+const pixOptions = computed<PixOption[]>(() => {
+  const paymentBase = { subtotal: props.subtotal, shippingFee: props.shippingFee }
+  const discountedOption: PixOption = {
+    method: 'pix',
+    note: `${storeConfig.pixDiscountPercent}% de desconto`,
+    noteClass: 'text-terracotta',
+    total: calculateChargedTotal(paymentBase, { method: 'pix' }),
+  }
+  if (!props.allowsPixWithoutDiscount) return [discountedOption]
+
+  const fullPriceOption: PixOption = {
+    method: 'pix_without_discount',
+    note: 'Sem desconto',
+    noteClass: 'text-ink-muted',
+    total: calculateChargedTotal(paymentBase, { method: 'pix_without_discount' }),
+  }
+  return [discountedOption, fullPriceOption]
+})
 const cardInstallments = computed(() => calculateCardInstallments(props.subtotal + props.shippingFee))
-const isPixSelected = computed(() => payment.value?.method === 'pix')
 const selectedInstallmentCount = computed(() => (payment.value?.method === 'card' ? payment.value.installmentCount : null))
 const isCardSelected = computed(() => selectedInstallmentCount.value !== null)
 
-function selectPix(): void {
-  payment.value = { method: 'pix' }
+function isPixSelected(method: PixMethod): boolean {
+  return payment.value?.method === method
+}
+
+function selectPix(method: PixMethod): void {
+  payment.value = { method }
 }
 
 function selectInstallment(installmentCount: number): void {
@@ -36,14 +69,28 @@ function selectCard(): void {
 
 <template>
   <div role="radiogroup" aria-label="Forma de pagamento" class="space-y-2">
-    <div class="rounded-2xl border transition duration-300 ease-apple" :class="isPixSelected ? selectedOptionClass : idleOptionClass">
-      <button type="button" role="radio" :aria-checked="isPixSelected" class="flex w-full items-center gap-3 px-4 py-3.5 text-left" @click="selectPix">
+    <div
+      v-for="pixOption in pixOptions"
+      :key="pixOption.method"
+      class="rounded-2xl border transition duration-300 ease-apple"
+      :class="isPixSelected(pixOption.method) ? selectedOptionClass : idleOptionClass"
+    >
+      <button
+        type="button"
+        role="radio"
+        :aria-checked="isPixSelected(pixOption.method)"
+        class="flex w-full items-center gap-3 px-4 py-3.5 text-left"
+        @click="selectPix(pixOption.method)"
+      >
         <span
           class="flex size-5 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors"
-          :class="isPixSelected ? 'border-forest' : 'border-ink-muted/40'"
+          :class="isPixSelected(pixOption.method) ? 'border-forest' : 'border-ink-muted/40'"
           aria-hidden="true"
         >
-          <span class="size-2.5 rounded-full bg-forest transition-transform duration-300 ease-apple" :class="isPixSelected ? 'scale-100' : 'scale-0'"></span>
+          <span
+            class="size-2.5 rounded-full bg-forest transition-transform duration-300 ease-apple"
+            :class="isPixSelected(pixOption.method) ? 'scale-100' : 'scale-0'"
+          ></span>
         </span>
         <span class="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-cream-deep/70 text-forest sm:flex" aria-hidden="true">
           <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -53,9 +100,9 @@ function selectCard(): void {
         </span>
         <span class="min-w-0 flex-1">
           <span class="block text-[15px] font-medium text-ink">Pix</span>
-          <span class="mt-0.5 block text-sm text-terracotta">{{ storeConfig.pixDiscountPercent }}% de desconto</span>
+          <span class="mt-0.5 block text-sm" :class="pixOption.noteClass">{{ pixOption.note }}</span>
         </span>
-        <span class="shrink-0 text-[15px] font-medium text-ink">{{ formatCurrency(pixTotal) }}</span>
+        <span class="shrink-0 text-[15px] font-medium text-ink">{{ formatCurrency(pixOption.total) }}</span>
       </button>
     </div>
 

@@ -2,6 +2,7 @@ import { findProductBySlug } from '@/data/products'
 import { openStatuses, soldStatuses } from '@/data/orderStatuses'
 import { calculateProfit, calculateSubtotal, calculateTotal, countNotebooks } from '@/composables/useOrderSummary'
 import { calculateDiscountAmount } from '@/composables/useDiscount'
+import { isPixPayment } from '@/composables/usePayment'
 import type { CartItem } from '@/types/cart'
 import type { Customer, OrderStatus, PanelOrder } from '@/types/panel'
 
@@ -252,7 +253,7 @@ export function splitPapers(orders: PanelOrder[]): ShareSlice[] {
 export function splitPayments(orders: PanelOrder[]): ShareSlice[] {
   const countOrders = (predicate: (order: PanelOrder) => boolean) => sumBy(orders, predicate, () => 1)
   return [
-    { label: 'Pix', value: countOrders((order) => order.payment?.method === 'pix') },
+    { label: 'Pix', value: countOrders((order) => isPixPayment(order.payment)) },
     { label: 'Cartão à vista', value: countOrders((order) => order.payment?.method === 'card' && order.payment.installmentCount === 1) },
     { label: 'Cartão parcelado', value: countOrders((order) => order.payment?.method === 'card' && order.payment.installmentCount > 1) },
   ]

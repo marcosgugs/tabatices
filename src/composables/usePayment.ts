@@ -38,6 +38,10 @@ export function calculateCardInstallments(amount: number): CardInstallment[] {
   })
 }
 
+export function isPixPayment(payment: Payment | null): boolean {
+  return payment?.method === 'pix' || payment?.method === 'pix_without_discount'
+}
+
 export function calculateChargedTotal(base: PaymentBase, payment: Payment | null): number {
   const fullTotal = base.subtotal + base.shippingFee
   if (payment?.method === 'pix') return applyPixDiscount(base.subtotal) + base.shippingFee
@@ -52,7 +56,7 @@ export function describePaymentAdjustment(base: PaymentBase, payment: Payment | 
   if (Math.abs(amount) < halfCent) return null
 
   return {
-    label: payment.method === 'pix' ? `Desconto Pix (${storeConfig.pixDiscountPercent}%)` : `Juros do cartão em ${payment.installmentCount}x`,
+    label: payment.method === 'card' ? `Juros do cartão em ${payment.installmentCount}x` : `Desconto Pix (${storeConfig.pixDiscountPercent}%)`,
     amount,
   }
 }
@@ -64,10 +68,13 @@ export function describePaymentDetails(base: PaymentBase, payment: Payment): str
     return `Pix — ${formatCurrency(chargedTotal)} (${storeConfig.pixDiscountPercent}% de desconto)`
   }
 
+  if (payment.method === 'pix_without_discount') return `Pix — ${formatCurrency(chargedTotal)}`
+
   const installmentValue = chargedTotal / payment.installmentCount
   return `Cartão de crédito em ${payment.installmentCount}x de ${formatCurrency(installmentValue)} — total ${formatCurrency(chargedTotal)}`
 }
 
 export function describePayment(payment: Payment): string {
-  return payment.method === 'pix' ? 'Pix' : `Cartão em ${payment.installmentCount}x`
+  if (payment.method === 'card') return `Cartão em ${payment.installmentCount}x`
+  return payment.method === 'pix' ? 'Pix' : 'Pix sem desconto'
 }
