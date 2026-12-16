@@ -9,6 +9,7 @@ import type { ProductCategory } from '@/types/product'
 type OrderAmounts = Pick<PanelOrder, 'items' | 'shippingFee' | 'discount' | 'payment'>
 
 const orderDateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
+const countFormatter = new Intl.NumberFormat('pt-BR')
 
 export function calculateSubtotal(items: CartItem[]): number {
   return items.reduce((total, item) => total + item.unitPrice * item.quantity, 0)
@@ -35,6 +36,14 @@ function findItemCategory(item: CartItem): ProductCategory {
 
 export function countNotebooks(items: CartItem[]): number {
   return items.filter((item) => findItemCategory(item) === 'notebook').reduce((total, item) => total + item.quantity, 0)
+}
+
+export function describeNotebookCount(notebookCount: number): string {
+  return notebookCount === 1 ? '1 caderno' : `${countFormatter.format(notebookCount)} cadernos`
+}
+
+export function describeOrderCount(orderCount: number): string {
+  return orderCount === 1 ? '1 pedido' : `${countFormatter.format(orderCount)} pedidos`
 }
 
 function sumCosts(costs: Record<string, number>): number {

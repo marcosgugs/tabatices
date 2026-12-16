@@ -5,7 +5,7 @@ import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
 import { findNextStatus, orderStatuses } from '@/data/orderStatuses'
 import { formatCurrency } from '@/composables/useCurrency'
-import { calculateProfit, calculateTotal, countNotebooks, formatOrderDate } from '@/composables/useOrderSummary'
+import { calculateProfit, calculateTotal, countNotebooks, describeNotebookCount, describeOrderCount, formatOrderDate } from '@/composables/useOrderSummary'
 import { publicAsset } from '@/composables/usePublicAsset'
 import { describePayment } from '@/composables/usePayment'
 import { matchesSearch } from '@/composables/useTextSearch'
@@ -71,6 +71,9 @@ const visibleOrders = computed(() =>
     : searchedOrders.value,
 )
 
+const isFiltering = computed(() => selectedStatuses.value.length > 0 || Boolean(searchTerm.value.trim()))
+const visibleNotebookCount = computed(() => visibleOrders.value.reduce((total, listItem) => total + listItem.notebookCount, 0))
+
 function isFilterSelected(filter: StatusFilter): boolean {
   return filter === 'all' ? selectedStatuses.value.length === 0 : selectedStatuses.value.includes(filter)
 }
@@ -127,6 +130,12 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
         <span class="ml-1 tabular-nums opacity-70">{{ filter.count }}</span>
       </button>
     </div>
+
+    <p v-if="isFiltering && visibleOrders.length" class="mt-4 text-[15px] text-subtle" role="status">
+      <span class="font-semibold text-heading">{{ describeOrderCount(visibleOrders.length) }}</span>
+      <span aria-hidden="true"> · </span>
+      <span class="font-semibold text-heading">{{ describeNotebookCount(visibleNotebookCount) }}</span>
+    </p>
 
     <p v-if="statusErrorMessage" class="mt-4 text-sm text-negative" role="alert">{{ statusErrorMessage }}</p>
 

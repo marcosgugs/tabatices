@@ -5,7 +5,7 @@ import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
 import { findOrderStatus } from '@/data/orderStatuses'
 import { formatCurrency } from '@/composables/useCurrency'
-import { notebookUnitCost, orderCost } from '@/composables/useOrderSummary'
+import { describeNotebookCount, describeOrderCount, notebookUnitCost, orderCost } from '@/composables/useOrderSummary'
 import { parseDateInputValue, toDateInputValue } from '@/composables/useDateInput'
 import { publicAsset } from '@/composables/usePublicAsset'
 import {
@@ -99,14 +99,6 @@ const currentSummary = computed(() => summarizeSales(periodOrders.value))
 const previousSummary = computed(() => (previousOrders.value ? summarizeSales(previousOrders.value) : null))
 const lastMoment = computed(() => (periodRange.value.end ? new Date(periodRange.value.end.getTime() - 1) : now))
 const salesBuckets = computed(() => groupSalesByBucket(periodOrders.value, periodRange.value.start, lastMoment.value, activePeriod.value.bucketSize))
-
-function describeNotebookCount(notebookCount: number): string {
-  return notebookCount === 1 ? '1 caderno' : `${integerFormatter.format(notebookCount)} cadernos`
-}
-
-function describeOrderCount(orderCount: number): string {
-  return orderCount === 1 ? '1 pedido' : `${integerFormatter.format(orderCount)} pedidos`
-}
 
 function describeChange(metric: keyof SalesSummary, isIncreaseGood: boolean): Change | null {
   const previous = previousSummary.value
