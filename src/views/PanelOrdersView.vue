@@ -30,6 +30,7 @@ interface OrderListItem {
   profit: number
   notebookCount: number
   dispatchDeadline: DispatchDeadline | null
+  canFinishItems: boolean
 }
 
 const customersStore = useCustomersStore()
@@ -39,7 +40,7 @@ const today = new Date()
 
 const searchTerm = ref('')
 const selectedStatuses = ref<OrderStatus[]>([])
-const updatingOrderId = ref<string | null>(null)
+const pendingOrderIds = ref<string[]>([])
 const statusErrorMessage = ref('')
 
 const searchedOrders = computed<OrderListItem[]>(() =>
@@ -52,6 +53,7 @@ const searchedOrders = computed<OrderListItem[]>(() =>
       profit: calculateProfit(order),
       notebookCount: countNotebooks(order.items),
       dispatchDeadline: findDispatchDeadline(order, today),
+      canFinishItems: order.status === 'in_production',
     }))
     .filter((listItem) => matchesSearch(searchTerm.value, [listItem.order.code, listItem.customerName])),
 )
@@ -89,7 +91,7 @@ function toggleFilter(filter: StatusFilter): void {
 }
 
 async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<void> {
-  updatingOrderId.value = order.id
+  pendingOrderIds.value = [...pendingOrderIds.value, order.id]
   statusErrorMessage.value = ''
 
   try {
@@ -97,7 +99,29 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
   } catch (error) {
     statusErrorMessage.value = (error as Error).message
   } finally {
-    updatingOrderId.value = null
+    pendingOrderIds.value = pendingOrderIds.value.filter((pendingOrderId) => pendingOrderId !== order.id)
+  }
+}
+
+function isItemFinished(listItem: OrderListItem, itemId: string): boolean {
+  return listItem.canFinishItems && listItem.order.finishedItemIds.includes(itemId)
+}
+
+async function toggleItemFinished(order: PanelOrder, itemId: string, event: Event): Promise<void> {
+  const checkbox = event.target as HTMLInputElement
+  const finishedItemIds = checkbox.checked
+    ? [...order.finishedItemIds, itemId]
+    : order.finishedItemIds.filter((finishedItemId) => finishedItemId !== itemId)
+  pendingOrderIds.value = [...pendingOrderIds.value, order.id]
+  statusErrorMessage.value = ''
+
+  try {
+    await panelOrdersStore.updateFinishedItems(order.id, finishedItemIds)
+  } catch (error) {
+    checkbox.checked = !checkbox.checked
+    statusErrorMessage.value = (error as Error).message
+  } finally {
+    pendingOrderIds.value = pendingOrderIds.value.filter((pendingOrderId) => pendingOrderId !== order.id)
   }
 }
 </script>
@@ -145,29 +169,45 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
         :key="listItem.order.id"
         class="flex flex-col gap-5 rounded-2xl bg-surface shadow-card p-5 sm:flex-row sm:justify-between sm:gap-8 sm:p-6"
       >
-        <RouterLink :to="{ name: 'panel-order', params: { code: listItem.order.code } }" class="group min-w-0 flex-1">
-          <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="text-[15px] font-semibold text-heading transition-colors group-hover:text-primary">{{ listItem.order.code }}</span>
-            <OrderStatusBadge :status="listItem.order.status" />
-          </span>
-          <span class="mt-1 block text-[15px] text-heading">{{ listItem.customerName }}</span>
-          <span class="mt-1 flex flex-wrap gap-x-4 text-sm text-subtle">
-            <span>{{ formatOrderDate(listItem.order.createdAt) }}</span>
-            <span v-if="listItem.order.payment">{{ describePayment(listItem.order.payment) }}</span>
-          </span>
-          <DispatchDeadlineNotice v-if="listItem.dispatchDeadline" :deadline="listItem.dispatchDeadline" class="mt-2" />
-
-          <span v-if="listItem.order.items.length" class="mt-4 flex flex-col gap-2">
-            <span v-for="item in listItem.order.items" :key="item.id" class="flex items-center gap-3">
-              <img v-if="item.image" :src="publicAsset(item.image)" alt="" width="32" height="40" class="h-10 w-8 shrink-0 rounded-[4px] object-cover" />
-              <span v-else class="h-10 w-8 shrink-0 rounded-[4px] bg-canvas" aria-hidden="true"></span>
-              <span class="min-w-0 text-[15px] text-heading">
-                <span class="font-semibold tabular-nums">{{ item.quantity }}x</span> {{ item.name }}
-                <span v-if="item.paper" class="block text-xs text-subtle">Miolo {{ item.paper.toLowerCase() }}</span>
-              </span>
+        <div class="min-w-0 flex-1">
+          <RouterLink :to="{ name: 'panel-order', params: { code: listItem.order.code } }" class="group block">
+            <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="text-[15px] font-semibold text-heading transition-colors group-hover:text-primary">{{ listItem.order.code }}</span>
+              <OrderStatusBadge :status="listItem.order.status" />
             </span>
-          </span>
-        </RouterLink>
+            <span class="mt-1 block text-[15px] text-heading">{{ listItem.customerName }}</span>
+            <span class="mt-1 flex flex-wrap gap-x-4 text-sm text-subtle">
+              <span>{{ formatOrderDate(listItem.order.createdAt) }}</span>
+              <span v-if="listItem.order.payment">{{ describePayment(listItem.order.payment) }}</span>
+            </span>
+            <DispatchDeadlineNotice v-if="listItem.dispatchDeadline" :deadline="listItem.dispatchDeadline" class="mt-2" />
+          </RouterLink>
+
+          <ul v-if="listItem.order.items.length" class="mt-4 flex flex-col gap-2">
+            <li v-for="item in listItem.order.items" :key="item.id">
+              <component
+                :is="listItem.canFinishItems ? 'label' : 'div'"
+                class="flex items-center gap-3"
+                :class="{ 'cursor-pointer': listItem.canFinishItems }"
+              >
+                <input
+                  v-if="listItem.canFinishItems"
+                  type="checkbox"
+                  :checked="isItemFinished(listItem, item.id)"
+                  :disabled="pendingOrderIds.includes(listItem.order.id)"
+                  class="size-5 shrink-0 cursor-pointer accent-primary disabled:opacity-50"
+                  @change="toggleItemFinished(listItem.order, item.id, $event)"
+                />
+                <img v-if="item.image" :src="publicAsset(item.image)" alt="" width="32" height="40" class="h-10 w-8 shrink-0 rounded-[4px] object-cover" />
+                <span v-else class="h-10 w-8 shrink-0 rounded-[4px] bg-canvas" aria-hidden="true"></span>
+                <span class="min-w-0 text-[15px]" :class="isItemFinished(listItem, item.id) ? 'text-subtle line-through' : 'text-heading'">
+                  <span class="font-semibold tabular-nums">{{ item.quantity }}x</span> {{ item.name }}
+                  <span v-if="item.paper" class="block text-xs text-subtle">Miolo {{ item.paper.toLowerCase() }}</span>
+                </span>
+              </component>
+            </li>
+          </ul>
+        </div>
 
         <div class="flex shrink-0 flex-col gap-4 sm:items-end">
           <dl v-if="listItem.order.items.length" class="grid grid-cols-[1fr_auto] gap-x-5 gap-y-1 text-[15px] sm:grid-cols-[auto_auto] sm:text-right">
@@ -183,7 +223,7 @@ async function moveToStatus(order: PanelOrder, status: OrderStatus): Promise<voi
             v-if="listItem.nextStatus"
             type="button"
             class="panel-button-quiet px-5 py-2.5 text-sm disabled:opacity-40"
-            :disabled="updatingOrderId === listItem.order.id"
+            :disabled="pendingOrderIds.includes(listItem.order.id)"
             @click="moveToStatus(listItem.order, listItem.nextStatus.value)"
           >
             Mover para {{ listItem.nextStatus.label.toLowerCase() }}

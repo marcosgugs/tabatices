@@ -27,6 +27,7 @@ type OrderRow = {
   notes: string
   paid_on: string | null
   pickup_on: string | null
+  finished_item_ids: string[]
   created_at: string
 }
 

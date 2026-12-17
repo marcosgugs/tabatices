@@ -60,6 +60,7 @@ const draft = reactive<PanelOrderDraft>({
   notes: editedOrder?.notes ?? '',
   paidOn: editedOrder?.paidOn ?? null,
   pickupOn: editedOrder?.pickupOn ?? null,
+  finishedItemIds: [...(editedOrder?.finishedItemIds ?? [])],
 })
 
 const selectedMessageKind = ref(findMessageKindForStatus(draft.status, draft.deliveryMethod))
@@ -312,6 +313,12 @@ async function completeCustomerDetails(): Promise<void> {
   await customersStore.updateCustomer(id, { ...customerDraft, whatsapp: completedWhatsapp, cpf: completedCpf })
 }
 
+function isStillFinished(itemId: string): boolean {
+  const draftItem = draft.items.find((item) => item.id === itemId)
+  const savedItem = editedOrder?.items.find((item) => item.id === itemId)
+  return Boolean(draftItem && savedItem && draftItem.quantity <= savedItem.quantity)
+}
+
 async function save(): Promise<void> {
   if (pendingRequirement.value || isSaving.value) return
 
@@ -335,6 +342,7 @@ async function save(): Promise<void> {
       notes: draft.notes.trim(),
       paidOn: draft.paidOn || null,
       pickupOn: isPickupDelivery.value ? draft.pickupOn || null : null,
+      finishedItemIds: draft.finishedItemIds.filter(isStillFinished),
     }
 
     if (editedOrder) await panelOrdersStore.updateOrder(editedOrder.id, orderDraft)

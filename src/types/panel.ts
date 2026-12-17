@@ -46,6 +46,7 @@ export interface PanelOrder {
   notes: string
   paidOn: string | null
   pickupOn: string | null
+  finishedItemIds: string[]
   createdAt: string
 }
 

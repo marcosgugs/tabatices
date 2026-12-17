@@ -38,6 +38,10 @@ export function countNotebooks(items: CartItem[]): number {
   return items.filter((item) => findItemCategory(item) === 'notebook').reduce((total, item) => total + item.quantity, 0)
 }
 
+export function areAllItemsFinished(items: CartItem[], finishedItemIds: string[]): boolean {
+  return items.length > 0 && items.every((item) => finishedItemIds.includes(item.id))
+}
+
 export function describeNotebookCount(notebookCount: number): string {
   return notebookCount === 1 ? '1 caderno' : `${countFormatter.format(notebookCount)} cadernos`
 }

@@ -3,14 +3,16 @@ import { defineStore } from 'pinia'
 import type { PostgrestError } from '@supabase/supabase-js'
 import { useSupabase } from '@/composables/useSupabase'
 import { resolvePaidOn } from '@/composables/useDispatchDeadline'
+import { areAllItemsFinished } from '@/composables/useOrderSummary'
 import type { Payment } from '@/types/cart'
 import type { Database } from '@/types/database'
 import type { Discount, OrderStatus, PanelOrder, PanelOrderDraft } from '@/types/panel'
 
 type OrderTable = Database['public']['Tables']['orders']
 
-const orderColumns = 'id, code, customer_id, status, items, delivery_method, shipping_fee, discount_type, discount_value, payment_method, installment_count, tracking_url, notes, paid_on, pickup_on, created_at'
+const orderColumns = 'id, code, customer_id, status, items, delivery_method, shipping_fee, discount_type, discount_value, payment_method, installment_count, tracking_url, notes, paid_on, pickup_on, finished_item_ids, created_at'
 const uniqueViolationCode = '23505'
+const noMatchingRowCode = 'PGRST116'
 
 function toPayment(row: OrderTable['Row']): Payment | null {
   if (row.payment_method === 'card' && row.installment_count) return { method: 'card', installmentCount: row.installment_count }
@@ -37,6 +39,7 @@ function toPanelOrder(row: OrderTable['Row']): PanelOrder {
     notes: row.notes,
     paidOn: row.paid_on,
     pickupOn: row.pickup_on,
+    finishedItemIds: row.finished_item_ids,
     createdAt: row.created_at,
   }
 }
@@ -57,6 +60,7 @@ function toOrderInsert(draft: PanelOrderDraft): OrderTable['Insert'] {
     notes: draft.notes,
     paid_on: draft.paidOn,
     pickup_on: draft.pickupOn,
+    finished_item_ids: draft.finishedItemIds,
   }
 }
 
@@ -99,6 +103,28 @@ export const usePanelOrdersStore = defineStore('panelOrders', () => {
     replaceOrder(toPanelOrder(data))
   }
 
+  async function updateFinishedItems(id: string, finishedItemIds: string[]): Promise<void> {
+    const order = orders.value.find((currentOrder) => currentOrder.id === id)
+    if (order?.status !== 'in_production') return
+
+    const status: OrderStatus = areAllItemsFinished(order.items, finishedItemIds) ? 'ready_to_ship' : 'in_production'
+    const { data, error } = await useSupabase()
+      .from('orders')
+      .update({ finished_item_ids: finishedItemIds, status })
+      .eq('id', id)
+      .eq('status', order.status)
+      .contains('finished_item_ids', order.finishedItemIds)
+      .containedBy('finished_item_ids', order.finishedItemIds)
+      .select(orderColumns)
+      .single()
+    if (error) {
+      throw new Error(
+        error.code === noMatchingRowCode ? 'Esse pedido mudou em outro lugar. Recarregue a página.' : 'Não foi possível marcar o item. Tente de novo.',
+      )
+    }
+    replaceOrder(toPanelOrder(data))
+  }
+
   async function deleteOrder(id: string): Promise<void> {
     const { error } = await useSupabase().from('orders').delete().eq('id', id)
     if (error) throw new Error('Não foi possível excluir o pedido. Tente de novo.')
@@ -110,5 +136,5 @@ export const usePanelOrdersStore = defineStore('panelOrders', () => {
     return orders.value.find((order) => order.code === normalizedCode)
   }
 
-  return { orders, load, createOrder, updateOrder, updateStatus, deleteOrder, findOrderByCode }
+  return { orders, load, createOrder, updateOrder, updateStatus, updateFinishedItems, deleteOrder, findOrderByCode }
 })
