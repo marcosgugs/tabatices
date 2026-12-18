@@ -11,7 +11,7 @@ export const storeConfig = {
     decor: { product: 25 },
   },
   orderCosts: { shippingLabel: 1, tissuePaper: 0.6, supplies: 1 },
-  extraProductionDays: 1,
+  extraProductionDays: 2,
   customProductExtraProductionDays: 3,
   productionBacklog: { bookedUntil: '2026-12-24', startsAfter: '2026-12-26' },
   shippingQuoteUrl: 'https://tabatices-frete.tabata-91e.workers.dev/quote',
