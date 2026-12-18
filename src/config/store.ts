@@ -6,6 +6,7 @@ export const storeConfig = {
   tiktokHandle: 'tabatices.art',
   pixDiscountPercent: 5,
   customerCardFeesPercentByInstallmentCount: [0, 6.09, 7.01, 7.91, 8.8],
+  customArtFee: 30,
   itemCostsByCategory: {
     notebook: { product: 39, bag: 1.44, box: 2 },
     decor: { product: 25 },

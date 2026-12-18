@@ -243,7 +243,7 @@ export const products: Product[] = [
     name: 'Quer uma capa diferente? Vamos conversar!',
     tagline: 'Me conte sua ideia.',
     description:
-      'Caderno artesanal com capa kraft e ilustração personalizada, feita à mão a partir da sua ideia. Me conta pelo WhatsApp o que você imagina, e a gente combina os detalhes do desenho e o valor final, que depende da complexidade da ilustração.',
+      'Caderno artesanal com capa kraft e ilustração personalizada, feita à mão a partir da sua ideia. Me conta pelo WhatsApp o que você imagina: a criação da arte custa R$ 30,00, e você pode pedir alterações até ficar do jeitinho que imaginou. Depois de aprovada, aplico a arte no caderno, que sai por mais R$ 59,90.',
     isInspiredByReference: false,
     isListed: true,
     isCustom: true,

@@ -2,6 +2,8 @@ import { storeConfig } from '@/config/store'
 import { describePaymentDetails } from '@/composables/usePayment'
 import { calculateProductionDays, calculateSubtotal } from '@/composables/useOrderSummary'
 import { applyDiscount } from '@/composables/useDiscount'
+import { formatCurrency } from '@/composables/useCurrency'
+import { products } from '@/data/products'
 import type { DeliveryMethod, OrderStatus, PanelOrderDraft } from '@/types/panel'
 
 export type CustomerMessageKind =
@@ -70,7 +72,11 @@ function buildGreeting(customerName: string): string {
   return firstName ? `Oi, ${firstName}!` : 'Oi!'
 }
 
-const artApprovalLine = 'Você só fecha o pedido após aprovar a arte, combinado?'
+const customNotebookPrice = products.find((product) => product.isCustom)?.price ?? 0
+
+const artPriceLine = `Para eu criar a arte, cobro ${formatCurrency(storeConfig.customArtFee)}. Assim que você fizer o pagamento, eu inicio a criação. Você pode pedir alterações até ficar do jeitinho que imaginou e, quando aprovar, eu aplico a arte no caderno e te mando o link de compra, que sai por mais ${formatCurrency(customNotebookPrice)}. Combinado?`
+
+const artPaymentQuestionLine = 'Você prefere pagar a arte por Pix ou cartão? Assim eu já gero o link para você.'
 
 function buildArtIntro(customerName: string): string {
   return `${buildGreeting(customerName)} Que alegria saber que você quer uma capa personalizada 💚`
@@ -80,12 +86,16 @@ function buildArtWithoutReferenceMessage({ customerName }: CustomerMessageContex
   return [
     buildArtIntro(customerName),
     '',
+    artPriceLine,
+    '',
     'Para eu entender direitinho o que você imagina, me conta um pouco mais:',
     '• O tema e os elementos que você quer na capa',
     '• Se é para você ou para presentear alguém',
     '• Imagens de referência, se tiver: fotos, desenhos ou estilos que você gosta ajudam muito',
     '',
-    `Com isso eu começo a pensar no desenho. ${artApprovalLine}`,
+    'Com isso eu começo a pensar no desenho.',
+    '',
+    artPaymentQuestionLine,
   ].join('\n')
 }
 
@@ -93,9 +103,11 @@ function buildArtWithReferenceMessage({ customerName }: CustomerMessageContext):
   return [
     buildArtIntro(customerName),
     '',
+    artPriceLine,
+    '',
     'Recebi sua referência! Vou estudar com carinho como ela fica na capa kraft, com o meu traço feito à mão.',
     '',
-    artApprovalLine,
+    artPaymentQuestionLine,
   ].join('\n')
 }
 
