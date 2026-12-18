@@ -90,7 +90,6 @@ function buildArtWithoutReferenceMessage({ customerName }: CustomerMessageContex
     '',
     'Para eu entender direitinho o que você imagina, me conta um pouco mais:',
     '• O tema e os elementos que você quer na capa',
-    '• Se é para você ou para presentear alguém',
     '• Imagens de referência, se tiver: fotos, desenhos ou estilos que você gosta ajudam muito',
     '',
     'Com isso eu começo a pensar no desenho.',
