@@ -42,9 +42,9 @@ const actionLabel = computed(() => {
     <div class="mt-5 flex items-baseline justify-between gap-4 px-1">
       <div>
         <h3 class="text-xl font-semibold tracking-tight text-ink">{{ product.name }}</h3>
-        <p class="mt-1 text-[15px] text-ink-muted">{{ product.tagline }}</p>
+        <p v-if="product.tagline" class="mt-1 text-[15px] text-ink-muted">{{ product.tagline }}</p>
       </div>
-      <p class="shrink-0 text-[15px] font-medium text-ink">
+      <p v-if="!product.isCustom" class="shrink-0 text-[15px] font-medium text-ink">
         {{ product.price === null ? 'Sob consulta' : formatCurrency(product.price) }}
       </p>
     </div>

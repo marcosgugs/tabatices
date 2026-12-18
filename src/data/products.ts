@@ -241,7 +241,7 @@ export const products: Product[] = [
     slug: 'capa-personalizada',
     category: 'notebook',
     name: 'Quer uma capa diferente? Vamos conversar!',
-    tagline: 'Me conte sua ideia.',
+    tagline: '',
     description:
       'Caderno artesanal com capa kraft e ilustração personalizada, feita à mão a partir da sua ideia. Me conta pelo WhatsApp o que você imagina: a criação da arte custa R$ 30,00, e você pode pedir alterações até ficar do jeitinho que imaginou. Depois de aprovada, aplico a arte no caderno, que sai por mais R$ 59,90.',
     isInspiredByReference: false,
