@@ -47,7 +47,13 @@ export interface PanelOrder {
   paidOn: string | null
   pickupOn: string | null
   finishedItemIds: string[]
+  isStockTracked: boolean
   createdAt: string
 }
 
-export type PanelOrderDraft = Omit<PanelOrder, 'id' | 'createdAt'>
+export interface PaperStock {
+  paper: string
+  quantity: number
+}
+
+export type PanelOrderDraft = Omit<PanelOrder, 'id' | 'isStockTracked' | 'createdAt'>

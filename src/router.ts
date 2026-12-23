@@ -18,6 +18,7 @@ export function createAppRouter(history: RouterHistory) {
           { path: 'pedidos', name: 'panel-orders', component: () => import('@/views/PanelOrdersView.vue') },
           { path: 'pedidos/novo', name: 'panel-order-new', component: () => import('@/views/PanelOrderFormView.vue') },
           { path: 'pedidos/:code', name: 'panel-order', component: () => import('@/views/PanelOrderFormView.vue') },
+          { path: 'estoque', name: 'panel-stock', component: () => import('@/views/PanelStockView.vue') },
           { path: 'clientes', name: 'panel-customers', component: () => import('@/views/PanelCustomersView.vue') },
           { path: 'clientes/novo', name: 'panel-customer-new', component: () => import('@/views/PanelCustomerFormView.vue') },
           { path: 'clientes/:id', name: 'panel-customer', component: () => import('@/views/PanelCustomerFormView.vue') },

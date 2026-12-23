@@ -4,8 +4,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
+import { usePaperStockStore } from '@/stores/paperStock'
 import { findProductBySlug, products } from '@/data/products'
-import { orderStatuses, soldStatuses } from '@/data/orderStatuses'
+import { notebookPendingStatuses, orderStatuses, soldStatuses } from '@/data/orderStatuses'
 import { formatCurrency } from '@/composables/useCurrency'
 import { publicAsset } from '@/composables/usePublicAsset'
 import { generateOrderCode } from '@/composables/useWhatsappCheckout'
@@ -13,6 +14,7 @@ import { calculateSubtotal } from '@/composables/useOrderSummary'
 import { parseOrderMessage, type ParsedOrderMessage } from '@/composables/useOrderMessageParser'
 import { calculateChargedTotal, describePaymentAdjustment } from '@/composables/usePayment'
 import { calculateDiscountAmount, describeDiscount, findDiscountProblem } from '@/composables/useDiscount'
+import { describeStock, describeStockShortages } from '@/composables/usePaperStock'
 import { formatCpf } from '@/composables/useCpf'
 import { toDateInputValue } from '@/composables/useDateInput'
 import { findDispatchDeadline, resolvePaidOn } from '@/composables/useDispatchDeadline'
@@ -39,6 +41,8 @@ const router = useRouter()
 const customersStore = useCustomersStore()
 const { customers } = storeToRefs(customersStore)
 const panelOrdersStore = usePanelOrdersStore()
+const paperStockStore = usePaperStockStore()
+const { paperStocks, quantityByPaper } = storeToRefs(paperStockStore)
 const today = new Date()
 const todayInputValue = toDateInputValue(today)
 
@@ -81,9 +85,12 @@ const itemQuantity = ref(1)
 const itemUnitPrice = ref<number | ''>('')
 const isSaving = ref(false)
 const saveErrorMessage = ref('')
+const stockErrorMessage = ref('')
 
 const selectedProduct = computed(() => findProductBySlug(selectedSlug.value) ?? products[0])
 const paperLabels = computed(() => selectedProduct.value.paperOptions.map((option) => option.label))
+const selectedPaperStock = computed(() => quantityByPaper.value.get(selectedPaper.value))
+const shouldShowStockError = computed(() => Boolean(stockErrorMessage.value) && paperLabels.value.length > 0)
 
 const suggestedUnitPrice = computed(() => {
   const paperOption = selectedProduct.value.paperOptions.find((option) => option.label === selectedPaper.value)
@@ -185,6 +192,14 @@ const pendingRequirement = computed(() => {
   return ''
 })
 
+const stockWarnings = computed(() => {
+  const isStockTracked = editedOrder?.isStockTracked ?? true
+  if (!isStockTracked || !notebookPendingStatuses.includes(draft.status)) return []
+
+  const deductedItems = editedOrder && editedOrder.status !== 'canceled' ? editedOrder.items : []
+  return describeStockShortages(draft.items, deductedItems, paperStocks.value)
+})
+
 const isSaveDisabled = computed(() => Boolean(pendingRequirement.value) || isSaving.value)
 
 watch(
@@ -228,7 +243,12 @@ watch(isPastingMessage, async (isPasting) => {
   messageField.value?.focus()
 })
 
-onMounted(() => messageField.value?.focus())
+onMounted(() => {
+  messageField.value?.focus()
+  paperStockStore.load().catch((error: Error) => {
+    stockErrorMessage.value = error.message
+  })
+})
 
 function fillFromMessage(): void {
   const parsedMessage = parseOrderMessage(orderMessage.value)
@@ -530,6 +550,14 @@ async function deleteOrder(): Promise<void> {
               </select>
 
               <SegmentedControl v-if="paperLabels.length" v-model="selectedPaper" :options="paperLabels" label="Miolo" class="mt-3" />
+              <p v-if="shouldShowStockError" class="mt-2 text-sm text-negative" role="alert">{{ stockErrorMessage }}</p>
+              <p
+                v-else-if="selectedPaperStock !== undefined"
+                class="mt-2 text-sm"
+                :class="selectedPaperStock > 0 ? 'text-subtle' : 'text-negative'"
+              >
+                Estoque do miolo {{ selectedPaper.toLowerCase() }}: {{ describeStock(selectedPaperStock).toLowerCase() }}
+              </p>
 
               <div class="mt-3 flex flex-wrap items-center gap-3">
                 <QuantityStepper v-model="itemQuantity" size="compact" />
@@ -676,6 +704,10 @@ async function deleteOrder(): Promise<void> {
                 <dd class="text-heading">{{ formatCurrency(chargedTotal) }}</dd>
               </div>
             </dl>
+
+            <ul v-if="stockWarnings.length" class="mt-6 space-y-1 text-sm text-negative" role="status">
+              <li v-for="warning in stockWarnings" :key="warning">{{ warning }}</li>
+            </ul>
 
             <button type="submit" class="panel-button mt-8 h-13 w-full text-base" :disabled="isSaveDisabled">
               {{ isSaving ? 'Salvando…' : 'Salvar pedido' }}

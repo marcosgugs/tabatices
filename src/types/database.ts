@@ -28,7 +28,13 @@ type OrderRow = {
   paid_on: string | null
   pickup_on: string | null
   finished_item_ids: string[]
+  is_stock_tracked: boolean
   created_at: string
+}
+
+type PaperStockRow = {
+  paper: string
+  quantity: number
 }
 
 type GeneratedColumns = 'id' | 'created_at'
@@ -44,8 +50,8 @@ export type Database = {
       }
       orders: {
         Row: OrderRow
-        Insert: Omit<OrderRow, GeneratedColumns>
-        Update: Partial<Omit<OrderRow, GeneratedColumns>>
+        Insert: Omit<OrderRow, GeneratedColumns | 'is_stock_tracked'>
+        Update: Partial<Omit<OrderRow, GeneratedColumns | 'is_stock_tracked'>>
         Relationships: [
           {
             foreignKeyName: 'orders_customer_id_fkey'
@@ -55,6 +61,12 @@ export type Database = {
             referencedColumns: ['id']
           },
         ]
+      }
+      paper_stock: {
+        Row: PaperStockRow
+        Insert: PaperStockRow
+        Update: Partial<PaperStockRow>
+        Relationships: []
       }
     }
     Views: Record<never, never>

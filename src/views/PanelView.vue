@@ -9,7 +9,7 @@ import { usePanelOrdersStore } from '@/stores/panelOrders'
 import PanelIcon, { type PanelIconName } from '@/components/PanelIcon.vue'
 
 interface PanelSection {
-  id: 'dashboard' | 'orders' | 'customers'
+  id: 'dashboard' | 'orders' | 'stock' | 'customers'
   label: string
   routeName: string
   icon: PanelIconName
@@ -18,6 +18,7 @@ interface PanelSection {
 const sections: PanelSection[] = [
   { id: 'dashboard', label: 'Visão geral', routeName: 'panel-dashboard', icon: 'overview' },
   { id: 'orders', label: 'Pedidos', routeName: 'panel-orders', icon: 'orders' },
+  { id: 'stock', label: 'Estoque', routeName: 'panel-stock', icon: 'box' },
   { id: 'customers', label: 'Clientes', routeName: 'panel-customers', icon: 'customers' },
 ]
 
@@ -40,6 +41,7 @@ const activeSectionId = computed<PanelSection['id']>(() => {
   const routeName = String(route.name)
   if (routeName.startsWith('panel-customer')) return 'customers'
   if (routeName.startsWith('panel-order')) return 'orders'
+  if (routeName === 'panel-stock') return 'stock'
   return 'dashboard'
 })
 
@@ -199,7 +201,7 @@ onBeforeUnmount(() => {
 
       <nav
         aria-label="Seções do painel"
-        class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-hairline bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
+        class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-hairline bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg lg:hidden"
       >
         <RouterLink
           v-for="section in sections"

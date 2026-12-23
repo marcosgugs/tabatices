@@ -10,7 +10,7 @@ import type { Discount, OrderStatus, PanelOrder, PanelOrderDraft } from '@/types
 
 type OrderTable = Database['public']['Tables']['orders']
 
-const orderColumns = 'id, code, customer_id, status, items, delivery_method, shipping_fee, discount_type, discount_value, payment_method, installment_count, tracking_url, notes, paid_on, pickup_on, finished_item_ids, created_at'
+const orderColumns = 'id, code, customer_id, status, items, delivery_method, shipping_fee, discount_type, discount_value, payment_method, installment_count, tracking_url, notes, paid_on, pickup_on, finished_item_ids, is_stock_tracked, created_at'
 const uniqueViolationCode = '23505'
 const noMatchingRowCode = 'PGRST116'
 
@@ -40,6 +40,7 @@ function toPanelOrder(row: OrderTable['Row']): PanelOrder {
     paidOn: row.paid_on,
     pickupOn: row.pickup_on,
     finishedItemIds: row.finished_item_ids,
+    isStockTracked: row.is_stock_tracked,
     createdAt: row.created_at,
   }
 }
