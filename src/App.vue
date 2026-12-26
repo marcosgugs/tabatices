@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import AppHeader from '@/components/AppHeader.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import CartDrawer from '@/components/CartDrawer.vue'
-import ProductionBacklogNotice from '@/components/ProductionBacklogNotice.vue'
 
 const route = useRoute()
 const isPanelRoute = computed(() => route.meta.isPanel === true)
@@ -23,7 +22,6 @@ const isPanelRoute = computed(() => route.meta.isPanel === true)
     <template v-if="!isPanelRoute">
       <AppFooter />
       <CartDrawer />
-      <ProductionBacklogNotice />
     </template>
   </div>
 </template>
