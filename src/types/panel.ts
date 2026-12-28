@@ -131,3 +131,8 @@ export interface ArtCreation {
 export type ArtCreationDraft = Omit<ArtCreation, 'id' | 'createdAt'>
 
 export type PanelOrderDraft = Omit<PanelOrder, 'id' | 'isStockTracked' | 'createdAt'>
+
+export interface DeleteQuestion {
+  title: string
+  description: string
+}

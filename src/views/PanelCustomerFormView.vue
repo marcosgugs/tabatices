@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia'
 import { useArtsStore } from '@/stores/arts'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
+import { useDeleteConfirmationStore } from '@/stores/deleteConfirmation'
 import { findArtStatus } from '@/data/artStatuses'
 import { findOrderStatus } from '@/data/orderStatuses'
 import { calculateArtTotal, describeArtCount } from '@/composables/useArtSummary'
@@ -29,6 +30,7 @@ const route = useRoute()
 const router = useRouter()
 const customersStore = useCustomersStore()
 const panelOrdersStore = usePanelOrdersStore()
+const deleteConfirmationStore = useDeleteConfirmationStore()
 const { orders } = storeToRefs(panelOrdersStore)
 const { arts } = storeToRefs(useArtsStore())
 const { address: foundAddress, isLoading: isLookingUpCep, errorMessage: cepErrorMessage, lookup } = useDeliveryLookup()
@@ -150,7 +152,7 @@ async function save(): Promise<void> {
 
 async function deleteCustomer(): Promise<void> {
   if (!editedCustomer || isDeleteDisabled.value) return
-  if (!window.confirm(`Excluir o cadastro de ${editedCustomer.name}? Essa ação não pode ser desfeita.`)) return
+  if (!(await deleteConfirmationStore.ask(`Excluir o cadastro de ${editedCustomer.name}?`))) return
 
   isSaving.value = true
   saveErrorMessage.value = ''

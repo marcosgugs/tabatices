@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useArtsStore } from '@/stores/arts'
 import { useCustomersStore } from '@/stores/customers'
+import { useDeleteConfirmationStore } from '@/stores/deleteConfirmation'
 import { storeConfig } from '@/config/store'
 import { artStatuses, paidArtStatuses } from '@/data/artStatuses'
 import { calculateArtTotal, resolveArtPaidOn } from '@/composables/useArtSummary'
@@ -25,6 +26,7 @@ const route = useRoute()
 const router = useRouter()
 const artsStore = useArtsStore()
 const customersStore = useCustomersStore()
+const deleteConfirmationStore = useDeleteConfirmationStore()
 const { customers } = storeToRefs(customersStore)
 const today = new Date()
 const todayInputValue = toDateInputValue(today)
@@ -103,7 +105,7 @@ async function save(): Promise<void> {
 
 async function deleteArt(): Promise<void> {
   if (!editedArt || isSaving.value) return
-  if (!window.confirm(`Excluir a arte ${editedArt.code}? Essa ação não pode ser desfeita.`)) return
+  if (!(await deleteConfirmationStore.ask(`Excluir a arte ${editedArt.code}?`))) return
 
   isSaving.value = true
   saveErrorMessage.value = ''

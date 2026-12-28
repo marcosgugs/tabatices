@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useCustomersStore } from '@/stores/customers'
+import { useDeleteConfirmationStore } from '@/stores/deleteConfirmation'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
 import { useStockStore } from '@/stores/stock'
 import { findProductBySlug, products } from '@/data/products'
@@ -39,6 +40,7 @@ const deliveryMethodOptions = Object.values(deliveryMethodLabels)
 const route = useRoute()
 const router = useRouter()
 const customersStore = useCustomersStore()
+const deleteConfirmationStore = useDeleteConfirmationStore()
 const { customers } = storeToRefs(customersStore)
 const panelOrdersStore = usePanelOrdersStore()
 const stockStore = useStockStore()
@@ -391,7 +393,7 @@ async function save(): Promise<void> {
 
 async function deleteOrder(): Promise<void> {
   if (!editedOrder || isSaving.value) return
-  if (!window.confirm(`Excluir o pedido ${editedOrder.code}? Essa ação não pode ser desfeita.`)) return
+  if (!(await deleteConfirmationStore.ask(`Excluir o pedido ${editedOrder.code}?`))) return
 
   isSaving.value = true
   saveErrorMessage.value = ''

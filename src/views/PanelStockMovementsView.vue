@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useStockStore } from '@/stores/stock'
+import { useDeleteConfirmationStore } from '@/stores/deleteConfirmation'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
 import { formatCurrency } from '@/composables/useCurrency'
 import { parseDateInputValue, toDateInputValue } from '@/composables/useDateInput'
@@ -16,6 +17,7 @@ const dateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 
 const route = useRoute()
 const stockStore = useStockStore()
+const deleteConfirmationStore = useDeleteConfirmationStore()
 const panelOrdersStore = usePanelOrdersStore()
 
 const productId = String(route.params.id)
@@ -31,13 +33,31 @@ const movements = ref<StockMovement[]>([])
 
 const selectedTab = ref(purchaseTab)
 const writeOff = reactive({ quantity: '' as number | '', writtenOffOn: todayInputValue, reason: '' })
-const purchase = reactive({ quantity: '' as number | '', totalCost: '' as number | '', purchasedOn: todayInputValue, notes: '' })
+const purchase = reactive({
+  quantity: '' as number | '',
+  cost: '' as number | '',
+  isUnitCost: false,
+  purchasedOn: todayInputValue,
+  notes: '',
+})
 
 const product = computed(() => stockStore.findProduct(productId))
 
+const hasPurchaseQuantity = computed(() => Number.isInteger(purchase.quantity) && Number(purchase.quantity) > 0)
+
+const purchaseTotalCost = computed<number | ''>({
+  get: () => (purchase.isUnitCost ? convertPurchaseCost((unitCost, quantity) => unitCost * quantity) : purchase.cost),
+  set: (cost) => Object.assign(purchase, { cost, isUnitCost: false }),
+})
+
+const purchaseUnitCost = computed<number | ''>({
+  get: () => (purchase.isUnitCost ? purchase.cost : convertPurchaseCost((totalCost, quantity) => totalCost / quantity)),
+  set: (cost) => Object.assign(purchase, { cost, isUnitCost: true }),
+})
+
 const purchaseRequirement = computed(() => {
-  if (!Number.isInteger(purchase.quantity) || Number(purchase.quantity) <= 0) return 'Informe quantas unidades chegaram.'
-  if (purchase.totalCost === '' || purchase.totalCost < 0) return 'Informe quanto pagou no total.'
+  if (!hasPurchaseQuantity.value) return 'Informe quantas unidades chegaram.'
+  if (purchase.cost === '' || purchase.cost < 0) return 'Informe quanto pagou, no total ou por unidade.'
   if (!purchase.purchasedOn) return 'Informe a data da compra.'
   return ''
 })
@@ -52,7 +72,6 @@ const writeOffRequirement = computed(() => {
 })
 
 const isPurchaseTab = computed(() => selectedTab.value === purchaseTab)
-const purchaseUnitCost = computed(() => (purchaseRequirement.value ? null : Number(purchase.totalCost) / Number(purchase.quantity)))
 const isPurchaseSaveDisabled = computed(() => Boolean(purchaseRequirement.value) || isSaving.value)
 const isWriteOffSaveDisabled = computed(() => Boolean(writeOffRequirement.value) || isSaving.value)
 
@@ -74,6 +93,11 @@ const history = computed(() =>
     }
   }),
 )
+
+function convertPurchaseCost(convert: (cost: number, quantity: number) => number): number | '' {
+  if (purchase.cost === '' || !hasPurchaseQuantity.value) return ''
+  return Number(convert(purchase.cost, Number(purchase.quantity)).toFixed(2))
+}
 
 function describeMovement(movement: StockMovement): string {
   if (movement.type === 'purchase') return 'Entrada'
@@ -102,11 +126,11 @@ async function savePurchase(): Promise<void> {
   try {
     await stockStore.addPurchase(productId, {
       quantity: Number(purchase.quantity),
-      totalCost: Number(purchase.totalCost),
+      totalCost: Number(purchaseTotalCost.value),
       purchasedOn: purchase.purchasedOn,
       notes: purchase.notes.trim(),
     })
-    Object.assign(purchase, { quantity: '', totalCost: '', purchasedOn: todayInputValue, notes: '' })
+    Object.assign(purchase, { quantity: '', cost: '', isUnitCost: false, purchasedOn: todayInputValue, notes: '' })
     movements.value = await stockStore.loadMovements(productId)
   } catch (error) {
     purchaseErrorMessage.value = (error as Error).message
@@ -138,7 +162,7 @@ async function saveWriteOff(): Promise<void> {
 
 async function deleteMovement(movementId: string): Promise<void> {
   if (isSaving.value) return
-  if (!window.confirm('Excluir essa movimentação? O saldo e o custo médio são recalculados.')) return
+  if (!(await deleteConfirmationStore.ask('Excluir essa movimentação?', 'O saldo e o custo médio são recalculados.'))) return
 
   isSaving.value = true
   historyErrorMessage.value = ''
@@ -183,13 +207,17 @@ onMounted(load)
 
         <form v-if="isPurchaseTab" novalidate @submit.prevent="savePurchase">
           <div class="mt-5 grid gap-5 sm:grid-cols-2">
-            <div>
+            <div class="sm:col-span-2">
               <label for="purchase-quantity" class="panel-label">Quantas unidades chegaram</label>
               <input id="purchase-quantity" v-model.number="purchase.quantity" type="number" min="1" step="1" inputmode="numeric" class="panel-field mt-2" />
             </div>
             <div>
               <label for="purchase-total" class="panel-label">Total pago (R$)</label>
-              <input id="purchase-total" v-model.number="purchase.totalCost" type="number" min="0" step="0.01" inputmode="decimal" class="panel-field mt-2" />
+              <input id="purchase-total" v-model.number="purchaseTotalCost" type="number" min="0" step="0.01" inputmode="decimal" class="panel-field mt-2" />
+            </div>
+            <div>
+              <label for="purchase-unit" class="panel-label">Valor por unidade (R$)</label>
+              <input id="purchase-unit" v-model.number="purchaseUnitCost" type="number" min="0" step="0.01" inputmode="decimal" class="panel-field mt-2" />
             </div>
             <div>
               <label for="purchase-date" class="panel-label">Data da compra</label>
@@ -202,10 +230,7 @@ onMounted(load)
           </div>
           <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
             <button type="submit" class="panel-button" :disabled="isPurchaseSaveDisabled">Salvar entrada</button>
-            <p v-if="purchaseUnitCost !== null" class="text-sm text-subtle">
-              Dá <span class="font-semibold text-heading">{{ formatCurrency(purchaseUnitCost) }}</span> por unidade
-            </p>
-            <p v-else class="text-sm text-subtle">{{ purchaseRequirement }}</p>
+            <p v-if="purchaseRequirement" class="text-sm text-subtle">{{ purchaseRequirement }}</p>
           </div>
           <p v-if="purchaseErrorMessage" class="mt-3 text-sm text-negative" role="alert">{{ purchaseErrorMessage }}</p>
         </form>

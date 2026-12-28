@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStockStore } from '@/stores/stock'
+import { useDeleteConfirmationStore } from '@/stores/deleteConfirmation'
 import { findStockKind, stockKinds } from '@/data/stockKinds'
 import type { StockKind } from '@/types/panel'
 
@@ -11,6 +12,7 @@ const kindOptions = stockKinds.filter((option) => option.value !== 'notebook')
 const route = useRoute()
 const router = useRouter()
 const stockStore = useStockStore()
+const deleteConfirmationStore = useDeleteConfirmationStore()
 
 const isEditing = route.name === 'panel-stock-product'
 const productId = isEditing ? String(route.params.id) : ''
@@ -99,7 +101,7 @@ async function toggleArchived(): Promise<void> {
 
 async function deleteProduct(): Promise<void> {
   if (!product.value || isDeleteDisabled.value) return
-  if (!window.confirm(`Excluir ${product.value.name}? Essa ação não pode ser desfeita.`)) return
+  if (!(await deleteConfirmationStore.ask(`Excluir ${product.value.name}?`))) return
 
   isSaving.value = true
   productErrorMessage.value = ''

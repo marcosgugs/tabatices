@@ -7,6 +7,7 @@ import { useArtsStore } from '@/stores/arts'
 import { useAuthStore } from '@/stores/auth'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
+import DeleteConfirmationDialog from '@/components/DeleteConfirmationDialog.vue'
 import PanelIcon, { type PanelIconName } from '@/components/PanelIcon.vue'
 
 interface PanelSection {
@@ -219,6 +220,8 @@ onBeforeUnmount(() => {
           {{ section.label }}
         </RouterLink>
       </nav>
+
+      <DeleteConfirmationDialog />
     </div>
   </div>
 </template>
