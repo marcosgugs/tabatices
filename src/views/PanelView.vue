@@ -41,7 +41,7 @@ const activeSectionId = computed<PanelSection['id']>(() => {
   const routeName = String(route.name)
   if (routeName.startsWith('panel-customer')) return 'customers'
   if (routeName.startsWith('panel-order')) return 'orders'
-  if (routeName === 'panel-stock') return 'stock'
+  if (routeName.startsWith('panel-stock')) return 'stock'
   return 'dashboard'
 })
 

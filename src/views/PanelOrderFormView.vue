@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
-import { usePaperStockStore } from '@/stores/paperStock'
+import { useStockStore } from '@/stores/stock'
 import { findProductBySlug, products } from '@/data/products'
 import { notebookPendingStatuses, orderStatuses, soldStatuses } from '@/data/orderStatuses'
 import { formatCurrency } from '@/composables/useCurrency'
@@ -14,7 +14,7 @@ import { calculateSubtotal } from '@/composables/useOrderSummary'
 import { parseOrderMessage, type ParsedOrderMessage } from '@/composables/useOrderMessageParser'
 import { calculateChargedTotal, describePaymentAdjustment } from '@/composables/usePayment'
 import { calculateDiscountAmount, describeDiscount, findDiscountProblem } from '@/composables/useDiscount'
-import { describeStock, describeStockShortages } from '@/composables/usePaperStock'
+import { buildUsedProducts, describeStock, describeStockShortages } from '@/composables/useStock'
 import { formatCpf } from '@/composables/useCpf'
 import { toDateInputValue } from '@/composables/useDateInput'
 import { findDispatchDeadline, resolvePaidOn } from '@/composables/useDispatchDeadline'
@@ -31,6 +31,7 @@ import type { CustomerDraft, DeliveryMethod, DiscountType, PanelOrderDraft } fro
 const orderCodePattern = /^[A-Z0-9-]{3,20}$/
 const trackingUrlPattern = /^https?:\/\/\S+$/i
 const halfCent = 0.005
+const maxExtraQuantity = 99
 const deliveryMethodLabels: Record<DeliveryMethod, string> = { shipping: 'Envio', pickup: 'Retirada' }
 const deliveryMethodOptions = Object.values(deliveryMethodLabels)
 const discountTypeLabels: Record<DiscountType, string> = { amount: 'R$', percent: '%' }
@@ -41,8 +42,8 @@ const router = useRouter()
 const customersStore = useCustomersStore()
 const { customers } = storeToRefs(customersStore)
 const panelOrdersStore = usePanelOrdersStore()
-const paperStockStore = usePaperStockStore()
-const { paperStocks, quantityByPaper } = storeToRefs(paperStockStore)
+const stockStore = useStockStore()
+const { products: stockProducts } = storeToRefs(stockStore)
 const today = new Date()
 const todayInputValue = toDateInputValue(today)
 
@@ -51,7 +52,10 @@ const editedOrder = isEditing ? panelOrdersStore.findOrderByCode(String(route.pa
 const isOrderMissing = isEditing && !editedOrder
 const preselectedCustomerId = typeof route.query.cliente === 'string' && customersStore.findCustomer(route.query.cliente) ? route.query.cliente : ''
 
-const draft = reactive<PanelOrderDraft>({
+const isStockTracked = editedOrder?.isStockTracked ?? true
+const previousUsedProducts = editedOrder?.usedProducts ?? []
+
+const draft = reactive<Omit<PanelOrderDraft, 'usedProducts'>>({
   code: editedOrder?.code ?? generateOrderCode(),
   customerId: editedOrder?.customerId ?? preselectedCustomerId,
   status: editedOrder?.status ?? 'awaiting_payment',
@@ -86,11 +90,22 @@ const itemUnitPrice = ref<number | ''>('')
 const isSaving = ref(false)
 const saveErrorMessage = ref('')
 const stockErrorMessage = ref('')
+const extraQuantities = ref<Record<string, number>>(
+  Object.fromEntries(previousUsedProducts.filter((product) => product.kind !== 'notebook').map((product) => [product.productId, product.quantity])),
+)
 
 const selectedProduct = computed(() => findProductBySlug(selectedSlug.value) ?? products[0])
 const paperLabels = computed(() => selectedProduct.value.paperOptions.map((option) => option.label))
-const selectedPaperStock = computed(() => quantityByPaper.value.get(selectedPaper.value))
-const shouldShowStockError = computed(() => Boolean(stockErrorMessage.value) && paperLabels.value.length > 0)
+const selectedPaperStock = computed(() => stockProducts.value.find((product) => product.paper === selectedPaper.value)?.quantity)
+
+const usedProducts = computed(() =>
+  isStockTracked ? buildUsedProducts(draft.items, extraQuantities.value, previousUsedProducts, stockProducts.value) : previousUsedProducts,
+)
+const usedNotebooks = computed(() => usedProducts.value.filter((product) => product.kind === 'notebook'))
+const usedExtras = computed(() => stockProducts.value.filter((product) => product.id in extraQuantities.value))
+const availableExtras = computed(() =>
+  stockProducts.value.filter((product) => product.kind !== 'notebook' && !product.isArchived && !(product.id in extraQuantities.value)),
+)
 
 const suggestedUnitPrice = computed(() => {
   const paperOption = selectedProduct.value.paperOptions.find((option) => option.label === selectedPaper.value)
@@ -193,11 +208,10 @@ const pendingRequirement = computed(() => {
 })
 
 const stockWarnings = computed(() => {
-  const isStockTracked = editedOrder?.isStockTracked ?? true
   if (!isStockTracked || !notebookPendingStatuses.includes(draft.status)) return []
 
-  const deductedItems = editedOrder && editedOrder.status !== 'canceled' ? editedOrder.items : []
-  return describeStockShortages(draft.items, deductedItems, paperStocks.value)
+  const deductedProducts = editedOrder?.status === 'canceled' ? [] : previousUsedProducts
+  return describeStockShortages(usedProducts.value, deductedProducts, stockProducts.value)
 })
 
 const isSaveDisabled = computed(() => Boolean(pendingRequirement.value) || isSaving.value)
@@ -245,7 +259,7 @@ watch(isPastingMessage, async (isPasting) => {
 
 onMounted(() => {
   messageField.value?.focus()
-  paperStockStore.load().catch((error: Error) => {
+  stockStore.load().catch((error: Error) => {
     stockErrorMessage.value = error.message
   })
 })
@@ -321,6 +335,16 @@ function removeItem(id: string): void {
   draft.items = draft.items.filter((item) => item.id !== id)
 }
 
+function addExtra(event: Event): void {
+  const productSelect = event.target as HTMLSelectElement
+  extraQuantities.value[productSelect.value] = 1
+  productSelect.value = ''
+}
+
+function removeExtra(productId: string): void {
+  delete extraQuantities.value[productId]
+}
+
 async function completeCustomerDetails(): Promise<void> {
   const customer = selectedCustomer.value
   if (!customer) return
@@ -346,6 +370,8 @@ async function save(): Promise<void> {
   saveErrorMessage.value = ''
 
   try {
+    if (!stockStore.isLoaded) await stockStore.load()
+
     if (!draft.customerId && newCustomer.value) {
       const customer = await customersStore.createCustomer({ ...newCustomer.value, whatsapp: typedCustomerPhone.value })
       draft.customerId = customer.id
@@ -363,6 +389,7 @@ async function save(): Promise<void> {
       paidOn: draft.paidOn || null,
       pickupOn: isPickupDelivery.value ? draft.pickupOn || null : null,
       finishedItemIds: draft.finishedItemIds.filter(isStillFinished),
+      usedProducts: usedProducts.value,
     }
 
     if (editedOrder) await panelOrdersStore.updateOrder(editedOrder.id, orderDraft)
@@ -550,9 +577,8 @@ async function deleteOrder(): Promise<void> {
               </select>
 
               <SegmentedControl v-if="paperLabels.length" v-model="selectedPaper" :options="paperLabels" label="Miolo" class="mt-3" />
-              <p v-if="shouldShowStockError" class="mt-2 text-sm text-negative" role="alert">{{ stockErrorMessage }}</p>
               <p
-                v-else-if="selectedPaperStock !== undefined"
+                v-if="selectedPaperStock !== undefined"
                 class="mt-2 text-sm"
                 :class="selectedPaperStock > 0 ? 'text-subtle' : 'text-negative'"
               >
@@ -578,6 +604,39 @@ async function deleteOrder(): Promise<void> {
               </div>
               <p v-if="!canAddItem" class="mt-2 text-sm text-subtle">Informe o preço combinado para adicionar.</p>
             </div>
+          </div>
+
+          <div v-if="isStockTracked">
+            <h2 class="text-[15px] font-semibold text-heading">Produtos usados</h2>
+            <p class="mt-1 text-sm text-subtle">O caderno entra sozinho, pelo miolo dos itens. Adicione caixa, papel seda, saco plástico…</p>
+            <p v-if="stockErrorMessage" class="mt-2 text-sm text-negative" role="alert">{{ stockErrorMessage }}</p>
+
+            <ul v-if="usedProducts.length" class="mt-3 divide-y divide-hairline border-y border-hairline">
+              <li v-for="product in usedNotebooks" :key="product.productId" class="flex items-center justify-between gap-4 py-3">
+                <span class="min-w-0 font-medium text-heading">{{ product.name }}</span>
+                <span class="shrink-0 text-sm text-subtle"><span class="font-semibold text-heading tabular-nums">{{ product.quantity }}x</span> automático</span>
+              </li>
+              <li v-for="product in usedExtras" :key="product.id" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+                <span class="min-w-0">
+                  <span class="block font-medium text-heading">{{ product.name }}</span>
+                  <span class="block text-sm text-subtle">Estoque: {{ describeStock(product.quantity).toLowerCase() }}</span>
+                </span>
+                <span class="flex items-center gap-4">
+                  <QuantityStepper v-model="extraQuantities[product.id]" :max="maxExtraQuantity" size="compact" />
+                  <button type="button" class="text-sm text-subtle transition-colors hover:text-negative" @click="removeExtra(product.id)">Remover</button>
+                </span>
+              </li>
+            </ul>
+
+            <template v-if="availableExtras.length">
+              <label for="order-extra-product" class="sr-only">Adicionar produto usado</label>
+              <select id="order-extra-product" class="panel-field mt-4" @change="addExtra">
+                <option value="">Adicionar produto…</option>
+                <option v-for="product in availableExtras" :key="product.id" :value="product.id">
+                  {{ product.name }} ({{ describeStock(product.quantity).toLowerCase() }})
+                </option>
+              </select>
+            </template>
           </div>
 
           <div>

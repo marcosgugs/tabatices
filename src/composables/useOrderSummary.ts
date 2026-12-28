@@ -3,10 +3,11 @@ import { findProductBySlug } from '@/data/products'
 import { calculateChargedTotal } from '@/composables/usePayment'
 import { applyDiscount } from '@/composables/useDiscount'
 import type { CartItem } from '@/types/cart'
-import type { PanelOrder } from '@/types/panel'
+import type { PanelOrder, StockKind, UsedProduct } from '@/types/panel'
 import type { ProductCategory } from '@/types/product'
 
 type OrderAmounts = Pick<PanelOrder, 'items' | 'shippingFee' | 'discount' | 'payment'>
+type OrderProducts = Pick<PanelOrder, 'items' | 'usedProducts'>
 
 const orderDateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 const countFormatter = new Intl.NumberFormat('pt-BR')
@@ -57,14 +58,42 @@ function sumCosts(costs: Record<string, number>): number {
 export const notebookUnitCost = sumCosts(storeConfig.itemCostsByCategory.notebook)
 export const orderCost = sumCosts(storeConfig.orderCosts)
 
-function calculateItemsCost(items: CartItem[]): number {
-  return items.reduce((total, item) => total + sumCosts(storeConfig.itemCostsByCategory[findItemCategory(item)]) * item.quantity, 0)
+function countDecorItems(items: CartItem[]): number {
+  return items.filter((item) => findItemCategory(item) === 'decor').reduce((total, item) => total + item.quantity, 0)
 }
 
-export function calculateProfit(order: OrderAmounts): number {
+function calculateFixedCosts(items: CartItem[], costedProducts: UsedProduct[]): number {
+  const { notebook, decor } = storeConfig.itemCostsByCategory
+  const { shippingLabel, tissuePaper, supplies } = storeConfig.orderCosts
+  const notebookCount = countNotebooks(items)
+  const costedNotebookCount = costedProducts.filter((product) => product.kind === 'notebook').reduce((total, product) => total + product.quantity, 0)
+  const costedKinds = new Set(costedProducts.map((product) => product.kind))
+  const fixedCostsByKind: [StockKind, number][] = [
+    ['bag', notebook.bag * notebookCount],
+    ['box', notebook.box * notebookCount],
+    ['tissue_paper', tissuePaper],
+    ['shipping_label', shippingLabel],
+    ['supplies', supplies],
+  ]
+
+  return fixedCostsByKind
+    .filter(([kind]) => !costedKinds.has(kind))
+    .reduce(
+      (total, [, cost]) => total + cost,
+      Math.max(0, notebookCount - costedNotebookCount) * notebook.product + countDecorItems(items) * sumCosts(decor),
+    )
+}
+
+function calculateOrderCost(order: OrderProducts): number {
+  const costedProducts = order.usedProducts.filter((product) => product.unitCost !== null)
+  const usedProductsCost = costedProducts.reduce((total, product) => total + (product.unitCost ?? 0) * product.quantity, 0)
+  return usedProductsCost + calculateFixedCosts(order.items, costedProducts)
+}
+
+export function calculateProfit(order: OrderAmounts & OrderProducts): number {
   const paymentBase = buildPaymentBase(order)
   const receivedAmount = order.payment?.method === 'card' ? paymentBase.subtotal + paymentBase.shippingFee : calculateChargedTotal(paymentBase, order.payment)
-  return receivedAmount - order.shippingFee - calculateItemsCost(order.items) - orderCost
+  return receivedAmount - order.shippingFee - calculateOrderCost(order)
 }
 
 export function formatOrderDate(isoDate: string): string {

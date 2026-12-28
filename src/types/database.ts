@@ -1,5 +1,5 @@
 import type { CartItem, PaymentMethod, ShippingAddress } from '@/types/cart'
-import type { DeliveryMethod, DiscountType, OrderStatus } from '@/types/panel'
+import type { DeliveryMethod, DiscountType, OrderStatus, StockKind, StockMovementType, UsedProduct } from '@/types/panel'
 
 type CustomerRow = {
   id: string
@@ -29,13 +29,37 @@ type OrderRow = {
   pickup_on: string | null
   finished_item_ids: string[]
   is_stock_tracked: boolean
+  used_products: UsedProduct[]
   created_at: string
 }
 
-type PaperStockRow = {
-  paper: string
+type StockProductRow = {
+  id: string
+  name: string
+  kind: StockKind
+  paper: string | null
+  minimum_quantity: number
   quantity: number
+  average_cost: number | null
+  is_archived: boolean
+  created_at: string
 }
+
+type StockMovementRow = {
+  id: string
+  product_id: string
+  type: StockMovementType
+  quantity: number
+  total_cost: number | null
+  order_id: string | null
+  notes: string
+  occurred_on: string
+  created_at: string
+}
+
+type StockProductInsert = Pick<StockProductRow, 'name' | 'kind' | 'minimum_quantity'>
+
+type StockMovementInsert = Pick<StockMovementRow, 'product_id' | 'type' | 'quantity' | 'total_cost' | 'notes' | 'occurred_on'>
 
 type GeneratedColumns = 'id' | 'created_at'
 
@@ -62,11 +86,32 @@ export type Database = {
           },
         ]
       }
-      paper_stock: {
-        Row: PaperStockRow
-        Insert: PaperStockRow
-        Update: Partial<PaperStockRow>
+      stock_products: {
+        Row: StockProductRow
+        Insert: StockProductInsert
+        Update: Partial<StockProductInsert & Pick<StockProductRow, 'is_archived'>>
         Relationships: []
+      }
+      stock_movements: {
+        Row: StockMovementRow
+        Insert: StockMovementInsert
+        Update: Partial<StockMovementInsert>
+        Relationships: [
+          {
+            foreignKeyName: 'stock_movements_product_id_fkey'
+            columns: ['product_id']
+            isOneToOne: false
+            referencedRelation: 'stock_products'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'stock_movements_order_id_fkey'
+            columns: ['order_id']
+            isOneToOne: false
+            referencedRelation: 'orders'
+            referencedColumns: ['id']
+          },
+        ]
       }
     }
     Views: Record<never, never>

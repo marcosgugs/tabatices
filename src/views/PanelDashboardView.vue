@@ -141,7 +141,7 @@ const metricTiles = computed<MetricTile[]>(() => {
   ]
 })
 
-const profitNote = `O lucro desconta ${formatCurrency(notebookUnitCost)} por caderno (caderno, saquinho e caixa), ${formatCurrency(orderCost)} por pedido (etiqueta, seda, caneta e fita), os juros que ficam com a maquininha e o frete.`
+const profitNote = `O lucro desconta o que você pagou nos produtos lançados no pedido. Para o que não foi lançado, usa valores fixos: ${formatCurrency(notebookUnitCost)} por caderno (caderno, saquinho e caixa) e ${formatCurrency(orderCost)} por pedido (etiqueta, seda, caneta e fita). Também saem os juros que ficam com a maquininha e o frete.`
 
 const statusCards = computed(() =>
   summarizeOpenOrders(orders.value).map((summary) => ({ ...summary, statusOption: findOrderStatus(summary.status) })),

@@ -48,12 +48,62 @@ export interface PanelOrder {
   pickupOn: string | null
   finishedItemIds: string[]
   isStockTracked: boolean
+  usedProducts: UsedProduct[]
   createdAt: string
 }
 
-export interface PaperStock {
-  paper: string
+export type StockKind = 'notebook' | 'bag' | 'box' | 'tissue_paper' | 'shipping_label' | 'supplies' | 'other'
+
+export type StockMovementType = 'purchase' | 'adjustment' | 'order'
+
+export interface StockKindOption {
+  value: StockKind
+  label: string
+  hint: string
+}
+
+export interface StockProduct {
+  id: string
+  name: string
+  kind: StockKind
+  paper: string | null
+  minimumQuantity: number
   quantity: number
+  averageCost: number | null
+  isArchived: boolean
+}
+
+export type StockProductDraft = Pick<StockProduct, 'name' | 'kind' | 'minimumQuantity'>
+
+export interface StockMovement {
+  id: string
+  type: StockMovementType
+  quantity: number
+  totalCost: number | null
+  orderId: string | null
+  notes: string
+  occurredOn: string
+}
+
+export interface StockPurchaseDraft {
+  quantity: number
+  totalCost: number
+  purchasedOn: string
+  notes: string
+}
+
+export interface StockWriteOffDraft {
+  quantity: number
+  writtenOffOn: string
+  reason: string
+}
+
+export interface UsedProduct {
+  productId: string
+  name: string
+  kind: StockKind
+  quantity: number
+  unitCost: number | null
 }
 
 export type PanelOrderDraft = Omit<PanelOrder, 'id' | 'isStockTracked' | 'createdAt'>
