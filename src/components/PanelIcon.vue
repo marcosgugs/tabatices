@@ -15,6 +15,8 @@ export type PanelIconName =
   | 'bag'
   | 'tag'
   | 'percent'
+  | 'notebook'
+  | 'sheets'
   | 'check'
   | 'close'
 
@@ -81,6 +83,14 @@ defineProps<{
     <template v-else-if="name === 'tag'">
       <path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9Z" />
       <circle cx="8.5" cy="8.5" r="1.3" />
+    </template>
+    <template v-else-if="name === 'notebook'">
+      <path d="M7 3.5h11a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H7Z" />
+      <path d="M4.5 7H9M4.5 12H9M4.5 17H9M12.5 8.5h3.5" />
+    </template>
+    <template v-else-if="name === 'sheets'">
+      <path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8Z" />
+      <path d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5" />
     </template>
     <template v-else-if="name === 'check'">
       <circle cx="12" cy="12" r="8.5" />

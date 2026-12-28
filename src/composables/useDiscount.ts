@@ -10,7 +10,7 @@ function roundToCents(amount: number): number {
 export function calculateDiscountAmount(subtotal: number, discount: Discount | null): number {
   if (!discount) return 0
   const amount = discount.type === 'percent' ? (subtotal * discount.value) / maxDiscountPercent : discount.value
-  return Math.min(roundToCents(amount), subtotal)
+  return Math.max(0, Math.min(roundToCents(amount), subtotal))
 }
 
 export function applyDiscount(subtotal: number, discount: Discount | null): number {
@@ -23,7 +23,8 @@ export function describeDiscount(discount: Discount): string {
 
 export function findDiscountProblem(subtotal: number, discount: Discount | null): string {
   if (!discount) return ''
+  if (discount.value < 0) return 'Confira o valor do desconto.'
   if (discount.type === 'percent' && discount.value > maxDiscountPercent) return 'O desconto não pode passar de 100%.'
-  if (discount.type === 'amount' && discount.value > subtotal) return 'O desconto não pode passar do valor dos itens.'
+  if (discount.type === 'amount' && discount.value > subtotal) return 'O desconto não pode passar do valor cobrado.'
   return ''
 }

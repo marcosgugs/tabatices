@@ -1,10 +1,11 @@
 import { findProductBySlug } from '@/data/products'
 import { openStatuses, soldStatuses } from '@/data/orderStatuses'
 import { calculateProfit, calculateSubtotal, calculateTotal, countNotebooks } from '@/composables/useOrderSummary'
+import { calculateArtProfit, calculateArtTotal } from '@/composables/useArtSummary'
 import { calculateDiscountAmount } from '@/composables/useDiscount'
 import { isPixPayment } from '@/composables/usePayment'
 import type { CartItem } from '@/types/cart'
-import type { Customer, OrderStatus, PanelOrder } from '@/types/panel'
+import type { ArtCreation, Customer, OrderStatus, PanelOrder } from '@/types/panel'
 
 export type MetricsPeriodId = 'last_30_days' | 'last_90_days' | 'last_12_months' | 'all_time' | 'custom'
 
@@ -38,6 +39,8 @@ export interface SalesSummary {
   averageTicket: number
   discountTotal: number
   customerCount: number
+  artCount: number
+  artRevenue: number
 }
 
 export interface RankedRow {
@@ -84,6 +87,8 @@ export interface OpenStatusSummary {
   notebookCount: number
 }
 
+type DatedSale = Pick<PanelOrder, 'createdAt'>
+
 type CustomerFinder = (id: string) => Customer | undefined
 
 const dayInMilliseconds = 24 * 60 * 60 * 1000
@@ -113,17 +118,17 @@ export function isSold(order: PanelOrder): boolean {
   return soldStatuses.includes(order.status)
 }
 
-function findOrderDate(order: PanelOrder): Date {
-  return new Date(order.createdAt)
+function findSaleDate(sale: DatedSale): Date {
+  return new Date(sale.createdAt)
 }
 
 function subtractDays(date: Date, days: number): Date {
   return new Date(date.getTime() - days * dayInMilliseconds)
 }
 
-export function findPeriodRange(period: MetricsPeriod, soldOrders: PanelOrder[], now: Date): PeriodRange {
+export function findPeriodRange(period: MetricsPeriod, sales: DatedSale[], now: Date): PeriodRange {
   if (period.days === null) {
-    const firstSaleTime = Math.min(now.getTime(), ...soldOrders.map((order) => findOrderDate(order).getTime()))
+    const firstSaleTime = Math.min(now.getTime(), ...sales.map((sale) => findSaleDate(sale).getTime()))
     return { start: new Date(firstSaleTime), end: null, previousStart: null }
   }
 
@@ -163,24 +168,29 @@ export function buildCustomPeriod(firstDay: Date, lastDay: Date): CustomPeriod {
   }
 }
 
-export function filterOrdersInRange(orders: PanelOrder[], start: Date, end?: Date): PanelOrder[] {
-  return orders.filter((order) => {
-    const orderDate = findOrderDate(order)
-    return orderDate >= start && (!end || orderDate < end)
+export function filterSalesInRange<Sale extends DatedSale>(sales: Sale[], start: Date, end?: Date): Sale[] {
+  return sales.filter((sale) => {
+    const saleDate = findSaleDate(sale)
+    return saleDate >= start && (!end || saleDate < end)
   })
 }
 
-export function summarizeSales(orders: PanelOrder[]): SalesSummary {
-  const revenue = orders.reduce((total, order) => total + calculateTotal(order), 0)
+export function summarizeSales(orders: PanelOrder[], arts: ArtCreation[]): SalesSummary {
+  const orderRevenue = orders.reduce((total, order) => total + calculateTotal(order), 0)
+  const orderProfit = orders.reduce((total, order) => total + calculateProfit(order), 0)
+  const orderDiscounts = orders.reduce((total, order) => total + calculateDiscountAmount(calculateSubtotal(order.items), order.discount), 0)
+  const artRevenue = arts.reduce((total, art) => total + calculateArtTotal(art), 0)
 
   return {
-    revenue,
-    profit: orders.reduce((total, order) => total + calculateProfit(order), 0),
+    revenue: orderRevenue + artRevenue,
+    profit: arts.reduce((total, art) => total + calculateArtProfit(art), orderProfit),
     notebookCount: orders.reduce((total, order) => total + countNotebooks(order.items), 0),
     orderCount: orders.length,
-    averageTicket: orders.length ? revenue / orders.length : 0,
-    discountTotal: orders.reduce((total, order) => total + calculateDiscountAmount(calculateSubtotal(order.items), order.discount), 0),
-    customerCount: new Set(orders.map((order) => order.customerId)).size,
+    averageTicket: orders.length ? orderRevenue / orders.length : 0,
+    discountTotal: arts.reduce((total, art) => total + calculateDiscountAmount(art.price, art.discount), orderDiscounts),
+    customerCount: new Set([...orders, ...arts].map((sale) => sale.customerId)).size,
+    artCount: arts.length,
+    artRevenue,
   }
 }
 
@@ -327,19 +337,22 @@ function labelBucket(bucketStart: Date, bucketSize: BucketSize): Pick<SalesBucke
   return { label: dayMonth, description: `Semana de ${dayMonth}` }
 }
 
-export function groupSalesByBucket(orders: PanelOrder[], start: Date, lastMoment: Date, bucketSize: BucketSize): SalesBucket[] {
+export function groupSalesByBucket(
+  orders: PanelOrder[],
+  arts: ArtCreation[],
+  start: Date,
+  lastMoment: Date,
+  bucketSize: BucketSize,
+): SalesBucket[] {
   const buckets: SalesBucket[] = []
 
   for (let bucketStart = startOfBucket(start, bucketSize); bucketStart <= lastMoment; bucketStart = startOfNextBucket(bucketStart, bucketSize)) {
     const bucketEnd = startOfNextBucket(bucketStart, bucketSize)
-    const bucketOrders = orders.filter((order) => {
-      const orderDate = findOrderDate(order)
-      return orderDate >= bucketStart && orderDate < bucketEnd
-    })
+    const bucketOrders = filterSalesInRange(orders, bucketStart, bucketEnd)
 
     buckets.push({
       ...labelBucket(bucketStart, bucketSize),
-      summary: summarizeSales(bucketOrders),
+      summary: summarizeSales(bucketOrders, filterSalesInRange(arts, bucketStart, bucketEnd)),
       notebooks: listNotebookUnits(bucketOrders),
     })
   }

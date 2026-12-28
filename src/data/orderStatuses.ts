@@ -20,6 +20,10 @@ export const openStatuses: OrderStatus[] = ['awaiting_art', 'awaiting_payment', 
 
 const statusFlow: OrderStatus[] = ['awaiting_art', 'awaiting_payment', 'in_production', 'ready_to_ship', 'shipped', 'delivered']
 
+export function listAvailableStatuses(usedStatuses: OrderStatus[]): OrderStatusOption[] {
+  return orderStatuses.filter((option) => option.value !== 'awaiting_art' || usedStatuses.includes(option.value))
+}
+
 export function findOrderStatus(status: OrderStatus): OrderStatusOption {
   return orderStatuses.find((option) => option.value === status) ?? orderStatuses[0]
 }

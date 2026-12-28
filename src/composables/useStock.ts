@@ -1,6 +1,7 @@
 import type { CartItem } from '@/types/cart'
 import type { StockProduct, UsedProduct } from '@/types/panel'
 
+const nearMinimumFactor = 1.5
 const unitFormatter = new Intl.NumberFormat('pt-BR')
 
 export function describeUnits(quantity: number): string {
@@ -15,6 +16,32 @@ export function describeStock(quantity: number): string {
 export function needsRestock(product: StockProduct): boolean {
   if (product.isArchived) return false
   return product.quantity < 0 || (product.minimumQuantity > 0 && product.quantity <= product.minimumQuantity)
+}
+
+function isNearMinimum(product: StockProduct): boolean {
+  return !product.isArchived && product.minimumQuantity > 0 && product.quantity <= Math.ceil(product.minimumQuantity * nearMinimumFactor)
+}
+
+function calculateMinimumCoverage(product: StockProduct): number {
+  return product.quantity / Math.max(1, product.minimumQuantity)
+}
+
+export function findLowStockProducts(products: StockProduct[]): StockProduct[] {
+  return products
+    .filter((product) => needsRestock(product) || isNearMinimum(product))
+    .sort((first, second) => calculateMinimumCoverage(first) - calculateMinimumCoverage(second))
+}
+
+export const minimumMarkPercent = 100 / nearMinimumFactor
+
+export function calculateStockLevelPercent(product: StockProduct): number {
+  return Math.min(100, Math.max(0, calculateMinimumCoverage(product) * minimumMarkPercent))
+}
+
+export function describeMinimumStatus(product: StockProduct): string {
+  if (product.quantity <= 0) return describeStock(product.quantity)
+  if (product.quantity === product.minimumQuantity) return 'No mínimo'
+  return product.quantity < product.minimumQuantity ? 'Abaixo do mínimo' : 'Perto do mínimo'
 }
 
 export function calculateStockValue(products: StockProduct[]): number {

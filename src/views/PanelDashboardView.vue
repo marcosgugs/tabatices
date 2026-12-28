@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
+import { useArtsStore } from '@/stores/arts'
+import { useStockStore } from '@/stores/stock'
 import { findOrderStatus } from '@/data/orderStatuses'
+import { findStockKind } from '@/data/stockKinds'
 import { formatCurrency } from '@/composables/useCurrency'
 import { describeNotebookCount, describeOrderCount, notebookUnitCost, orderCost } from '@/composables/useOrderSummary'
 import { parseDateInputValue, toDateInputValue } from '@/composables/useDateInput'
+import { calculateStockLevelPercent, describeMinimumStatus, findLowStockProducts, minimumMarkPercent, needsRestock } from '@/composables/useStock'
+import { describeArtCount, isArtPaid } from '@/composables/useArtSummary'
 import { publicAsset } from '@/composables/usePublicAsset'
 import {
   buildCustomPeriod,
@@ -14,7 +19,7 @@ import {
   countReturningCustomers,
   crossCoversAndPapers,
   customPeriodLabel,
-  filterOrdersInRange,
+  filterSalesInRange,
   findPeriodRange,
   findTopCombination,
   foldTail,
@@ -52,11 +57,16 @@ interface MetricTile {
   icon: PanelIconName
   change: Change | null
   trend: number[]
+  isWide?: boolean
 }
 
 const rankingLimit = 8
 const matrixRowLimit = 8
 const customerRankingLimit = 5
+const lowStockLimit = 10
+const restockTone = { tintClass: 'bg-negative/10 text-negative', textClass: 'text-negative', fillClass: 'bg-negative' }
+const nearMinimumTone = { tintClass: 'bg-status-payment/10 text-status-payment', textClass: 'text-status-payment', fillClass: 'bg-status-payment' }
+const minimumMarkStyle = { left: `${minimumMarkPercent}%` }
 const unchangedThreshold = 0.5
 const defaultCustomDays = 29
 const integerFormatter = new Intl.NumberFormat('pt-BR')
@@ -68,6 +78,10 @@ const neutralToneClass = 'bg-canvas text-subtle'
 
 const customersStore = useCustomersStore()
 const { orders } = storeToRefs(usePanelOrdersStore())
+const { arts } = storeToRefs(useArtsStore())
+const stockStore = useStockStore()
+const { products: stockProducts, isLoaded: isStockLoaded } = storeToRefs(stockStore)
+const stockErrorMessage = ref('')
 
 const now = new Date()
 const todayLabel = todayFormatter.format(now)
@@ -87,18 +101,22 @@ const customPeriod = computed(() => {
 })
 
 const soldOrders = computed(() => orders.value.filter(isSold))
+const paidArts = computed(() => arts.value.filter(isArtPaid))
 const activePeriod = computed(() => (isCustomPeriod.value ? customPeriod.value.period : presetPeriod.value))
-const periodRange = computed(() => (isCustomPeriod.value ? customPeriod.value.range : findPeriodRange(presetPeriod.value, soldOrders.value, now)))
-const periodOrders = computed(() => filterOrdersInRange(soldOrders.value, periodRange.value.start, periodRange.value.end ?? undefined))
-const previousOrders = computed(() => {
-  const { previousStart, start } = periodRange.value
-  return previousStart ? filterOrdersInRange(soldOrders.value, previousStart, start) : null
-})
+const periodRange = computed(() => (isCustomPeriod.value ? customPeriod.value.range : findPeriodRange(presetPeriod.value, [...soldOrders.value, ...paidArts.value], now)))
+const periodOrders = computed(() => filterSalesInRange(soldOrders.value, periodRange.value.start, periodRange.value.end ?? undefined))
+const periodArts = computed(() => filterSalesInRange(paidArts.value, periodRange.value.start, periodRange.value.end ?? undefined))
 
-const currentSummary = computed(() => summarizeSales(periodOrders.value))
-const previousSummary = computed(() => (previousOrders.value ? summarizeSales(previousOrders.value) : null))
+const currentSummary = computed(() => summarizeSales(periodOrders.value, periodArts.value))
+const previousSummary = computed(() => {
+  const { previousStart, start } = periodRange.value
+  if (!previousStart) return null
+  return summarizeSales(filterSalesInRange(soldOrders.value, previousStart, start), filterSalesInRange(paidArts.value, previousStart, start))
+})
 const lastMoment = computed(() => (periodRange.value.end ? new Date(periodRange.value.end.getTime() - 1) : now))
-const salesBuckets = computed(() => groupSalesByBucket(periodOrders.value, periodRange.value.start, lastMoment.value, activePeriod.value.bucketSize))
+const salesBuckets = computed(() =>
+  groupSalesByBucket(periodOrders.value, periodArts.value, periodRange.value.start, lastMoment.value, activePeriod.value.bucketSize),
+)
 
 function describeChange(metric: keyof SalesSummary, isIncreaseGood: boolean): Change | null {
   const previous = previousSummary.value
@@ -138,15 +156,38 @@ const metricTiles = computed<MetricTile[]>(() => {
     buildMetricTile('Ticket médio', formatCurrency(summary.averageTicket), 'tag', 'averageTicket', true),
     buildMetricTile('Descontos dados', formatCurrency(summary.discountTotal), 'percent', 'discountTotal', false),
     buildMetricTile('Clientes', integerFormatter.format(summary.customerCount), 'customers', 'customerCount', true),
+    {
+      ...buildMetricTile('Artes', `${integerFormatter.format(summary.artCount)} · ${formatCurrency(summary.artRevenue)}`, 'brush', 'artRevenue', true),
+      isWide: true,
+    },
   ]
 })
 
-const profitNote = `O lucro desconta o que você pagou nos produtos lançados no pedido. Para o que não foi lançado, usa valores fixos: ${formatCurrency(notebookUnitCost)} por caderno (caderno, saquinho e caixa) e ${formatCurrency(orderCost)} por pedido (etiqueta, seda, caneta e fita). Também saem os juros que ficam com a maquininha e o frete.`
+const profitNote = `O lucro desconta o que você pagou nos produtos lançados no pedido. Para o que não foi lançado, usa valores fixos: ${formatCurrency(notebookUnitCost)} por caderno (caderno, saquinho e caixa) e ${formatCurrency(orderCost)} por pedido (etiqueta, seda, caneta e fita). Também saem os juros que ficam com a maquininha e o frete. As artes entram no faturamento e no lucro, mas não no ticket médio.`
 
 const statusCards = computed(() =>
-  summarizeOpenOrders(orders.value).map((summary) => ({ ...summary, statusOption: findOrderStatus(summary.status) })),
+  summarizeOpenOrders(orders.value)
+    .filter((summary) => summary.status !== 'awaiting_art' || summary.orderCount > 0)
+    .map((summary) => ({ ...summary, statusOption: findOrderStatus(summary.status) })),
 )
 const openOrderCount = computed(() => statusCards.value.reduce((total, card) => total + card.orderCount, 0))
+const artsAwaitingPaymentCount = computed(() => arts.value.filter((art) => art.status === 'awaiting_payment').length)
+const artsInProductionCount = computed(() => arts.value.filter((art) => art.status === 'in_production').length)
+const openArtCount = computed(() => artsAwaitingPaymentCount.value + artsInProductionCount.value)
+
+const lowStockProducts = computed(() => findLowStockProducts(stockProducts.value))
+const lowStockCards = computed(() =>
+  lowStockProducts.value.slice(0, lowStockLimit).map((product) => ({
+    ...product,
+    icon: findStockKind(product.kind).icon,
+    statusLabel: describeMinimumStatus(product),
+    levelStyle: { width: `${calculateStockLevelPercent(product)}%` },
+    tone: needsRestock(product) ? restockTone : nearMinimumTone,
+  })),
+)
+const stockLinkLabel = computed(() =>
+  lowStockProducts.value.length > lowStockLimit ? `Ver todos os ${lowStockProducts.value.length}` : 'Ver estoque',
+)
 
 function paintSlices(slices: ShareSlice[], fillClasses: string[]): ShareBarSlice[] {
   return slices.map((slice, sliceIndex) => ({ ...slice, fillClass: fillClasses[sliceIndex] }))
@@ -163,6 +204,12 @@ const topCombination = computed(() => findTopCombination(coverPaperRows.value))
 const stateRanking = computed(() => foldTail(rankStates(periodOrders.value, customersStore.findCustomer), rankingLimit))
 const customerRanking = computed(() => rankCustomersByRevenue(periodOrders.value, customersStore.findCustomer).slice(0, customerRankingLimit))
 const returningCustomerCount = computed(() => countReturningCustomers(periodOrders.value, soldOrders.value))
+
+onMounted(() => {
+  stockStore.load().catch((error: Error) => {
+    stockErrorMessage.value = error.message
+  })
+})
 </script>
 
 <template>
@@ -175,9 +222,19 @@ const returningCustomerCount = computed(() => countReturningCustomers(periodOrde
     <section class="mt-8" aria-labelledby="pipeline-title">
       <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h2 id="pipeline-title" class="text-lg font-bold tracking-tight">Na bancada agora</h2>
-        <p class="text-sm text-subtle">{{ describeOrderCount(openOrderCount) }} em andamento</p>
+        <p class="text-sm text-subtle">{{ describeOrderCount(openOrderCount) }} e {{ describeArtCount(openArtCount) }} em andamento</p>
       </div>
       <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
+        <li>
+          <RouterLink :to="{ name: 'panel-arts' }" class="group flex h-full flex-col rounded-2xl bg-surface p-5 shadow-card">
+            <span class="flex size-10 items-center justify-center rounded-xl bg-status-art/10 text-status-art" aria-hidden="true">
+              <PanelIcon name="brush" class="size-5" />
+            </span>
+            <span class="mt-4 text-[28px] leading-none font-extrabold tracking-tight">{{ openArtCount }}</span>
+            <span class="mt-2 text-sm leading-snug font-semibold transition-colors group-hover:text-primary">Artes em aberto</span>
+            <span class="mt-0.5 text-sm text-subtle">{{ artsAwaitingPaymentCount }} a pagar, {{ artsInProductionCount }} em produção</span>
+          </RouterLink>
+        </li>
         <li v-for="card in statusCards" :key="card.status" class="flex flex-col rounded-2xl bg-surface p-5 shadow-card">
           <span class="flex size-10 items-center justify-center rounded-xl" :class="card.statusOption.tintClass" aria-hidden="true">
             <PanelIcon :name="card.statusOption.icon" class="size-5" />
@@ -187,6 +244,43 @@ const returningCustomerCount = computed(() => countReturningCustomers(periodOrde
           <p class="mt-0.5 text-sm text-subtle">{{ describeNotebookCount(card.notebookCount) }}</p>
         </li>
       </ul>
+    </section>
+
+    <section class="mt-10" aria-labelledby="low-stock-title">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="low-stock-title" class="text-lg font-bold tracking-tight">Estoque baixo</h2>
+        <RouterLink :to="{ name: 'panel-stock' }" class="panel-link text-sm">{{ stockLinkLabel }}</RouterLink>
+      </div>
+      <p v-if="stockErrorMessage" class="mt-3 text-sm text-negative" role="alert">{{ stockErrorMessage }}</p>
+      <ul v-else-if="lowStockCards.length" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
+        <li v-for="card in lowStockCards" :key="card.id">
+          <RouterLink
+            :to="{ name: 'panel-stock-movements', params: { id: card.id } }"
+            class="group flex h-full flex-col rounded-2xl bg-surface p-5 shadow-card"
+          >
+            <span class="flex size-10 items-center justify-center rounded-xl" :class="card.tone.tintClass" aria-hidden="true">
+              <PanelIcon :name="card.icon" class="size-5" />
+            </span>
+            <span class="mt-4 text-[28px] leading-none font-extrabold tracking-tight">{{ card.quantity }}</span>
+            <span class="mt-2 mb-4 text-sm leading-snug font-semibold transition-colors group-hover:text-primary">{{ card.name }}</span>
+            <span class="relative mt-auto block h-1.5 rounded-full bg-canvas" aria-hidden="true">
+              <span class="block h-full rounded-full" :class="card.tone.fillClass" :style="card.levelStyle"></span>
+              <span class="absolute -top-1 h-3.5 w-0.5 rounded-full bg-heading" :style="minimumMarkStyle"></span>
+            </span>
+            <span class="mt-3 text-sm font-semibold" :class="card.tone.textClass">{{ card.statusLabel }}</span>
+            <span class="text-sm text-subtle">Mínimo {{ card.minimumQuantity }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+      <div v-else-if="isStockLoaded" class="mt-4 flex items-center gap-4 rounded-2xl bg-surface p-5 shadow-card">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-status-delivered/10 text-status-delivered" aria-hidden="true">
+          <PanelIcon name="check" class="size-5" />
+        </span>
+        <p class="text-sm">
+          <span class="block font-semibold">Nenhum produto perto do mínimo</span>
+          <span class="block text-subtle">O aviso vale para produtos com estoque mínimo definido.</span>
+        </p>
+      </div>
     </section>
 
     <div class="mt-12 flex flex-wrap items-center justify-between gap-4">
@@ -251,7 +345,7 @@ const returningCustomerCount = computed(() => countReturningCustomers(periodOrde
 
       <section aria-label="Indicadores do período">
         <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-2">
-          <li v-for="tile in metricTiles" :key="tile.label" class="flex flex-col rounded-2xl bg-surface p-4 shadow-card sm:p-5">
+          <li v-for="tile in metricTiles" :key="tile.label" class="flex flex-col rounded-2xl bg-surface p-4 shadow-card sm:p-5" :class="{ 'col-span-full': tile.isWide }">
             <div class="flex items-start justify-between gap-2">
               <p class="text-sm font-semibold text-subtle">{{ tile.label }}</p>
               <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary" aria-hidden="true">

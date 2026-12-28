@@ -6,7 +6,7 @@ import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
 import { useStockStore } from '@/stores/stock'
 import { findProductBySlug, products } from '@/data/products'
-import { notebookPendingStatuses, orderStatuses, soldStatuses } from '@/data/orderStatuses'
+import { listAvailableStatuses, notebookPendingStatuses, soldStatuses } from '@/data/orderStatuses'
 import { formatCurrency } from '@/composables/useCurrency'
 import { publicAsset } from '@/composables/usePublicAsset'
 import { generateOrderCode } from '@/composables/useWhatsappCheckout'
@@ -21,12 +21,13 @@ import { findDispatchDeadline, resolvePaidOn } from '@/composables/useDispatchDe
 import { onlyDigits } from '@/composables/useDeliveryLookup'
 import { buildPhoneWhatsappUrl, formatPhone, isValidPhone } from '@/composables/usePhone'
 import { buildCustomerMessage, findCustomerMessageOptions, findMessageKindForStatus } from '@/composables/useCustomerMessages'
+import DiscountField from '@/components/DiscountField.vue'
 import SegmentedControl from '@/components/SegmentedControl.vue'
 import QuantityStepper from '@/components/QuantityStepper.vue'
 import PaymentMethodPicker from '@/components/PaymentMethodPicker.vue'
 import IconWhatsapp from '@/components/IconWhatsapp.vue'
 import DispatchDeadlineNotice from '@/components/DispatchDeadlineNotice.vue'
-import type { CustomerDraft, DeliveryMethod, DiscountType, PanelOrderDraft } from '@/types/panel'
+import type { CustomerDraft, DeliveryMethod, PanelOrderDraft } from '@/types/panel'
 
 const orderCodePattern = /^[A-Z0-9-]{3,20}$/
 const trackingUrlPattern = /^https?:\/\/\S+$/i
@@ -34,8 +35,6 @@ const halfCent = 0.005
 const maxExtraQuantity = 99
 const deliveryMethodLabels: Record<DeliveryMethod, string> = { shipping: 'Envio', pickup: 'Retirada' }
 const deliveryMethodOptions = Object.values(deliveryMethodLabels)
-const discountTypeLabels: Record<DiscountType, string> = { amount: 'R$', percent: '%' }
-const discountTypeOptions = Object.values(discountTypeLabels)
 
 const route = useRoute()
 const router = useRouter()
@@ -51,6 +50,8 @@ const isEditing = route.name === 'panel-order'
 const editedOrder = isEditing ? panelOrdersStore.findOrderByCode(String(route.params.code)) : undefined
 const isOrderMissing = isEditing && !editedOrder
 const preselectedCustomerId = typeof route.query.cliente === 'string' && customersStore.findCustomer(route.query.cliente) ? route.query.cliente : ''
+
+const statusOptions = listAvailableStatuses(editedOrder ? [editedOrder.status] : [])
 
 const isStockTracked = editedOrder?.isStockTracked ?? true
 const previousUsedProducts = editedOrder?.usedProducts ?? []
@@ -80,8 +81,6 @@ const messageField = ref<HTMLTextAreaElement | null>(null)
 const importedMessage = ref<ParsedOrderMessage | null>(null)
 const newCustomer = ref<CustomerDraft | null>(null)
 const customerPhone = ref('')
-const discountType = ref<DiscountType>(editedOrder?.discount?.type ?? 'amount')
-const discountInput = ref<number | ''>(editedOrder?.discount?.value ?? '')
 
 const selectedSlug = ref(products[0].slug)
 const selectedPaper = ref('')
@@ -144,13 +143,6 @@ const deliveryMethodLabel = computed({
   },
 })
 
-const discountTypeLabel = computed({
-  get: () => discountTypeLabels[discountType.value],
-  set: (label: string) => {
-    discountType.value = label === discountTypeLabels.percent ? 'percent' : 'amount'
-  },
-})
-
 const customerMessage = computed(() =>
   buildCustomerMessage(selectedMessageKind.value, {
     customerName: selectedCustomer.value?.name ?? pendingNewCustomer.value?.name ?? '',
@@ -200,7 +192,6 @@ const pendingRequirement = computed(() => {
   if (draft.items.length === 0) return 'Adicione pelo menos um item.'
   if (isPaidStatus.value && !draft.paidOn) return 'Informe a data em que o pagamento foi confirmado.'
   if (Number(draft.shippingFee) < 0) return 'Confira o valor do frete.'
-  if (Number(discountInput.value) < 0) return 'Confira o valor do desconto.'
   const discountProblem = findDiscountProblem(subtotal.value, draft.discount)
   if (discountProblem) return discountProblem
   if (normalizedTrackingUrl.value && !trackingUrlPattern.test(normalizedTrackingUrl.value)) return 'Confira o link de rastreio (deve começar com https://).'
@@ -246,10 +237,6 @@ watch(
     draft.paidOn = resolvePaidOn(status, draft.paidOn, today)
   },
 )
-
-watch([discountType, discountInput], ([type, value]) => {
-  draft.discount = Number(value) > 0 ? { type, value: Number(value) } : null
-})
 
 watch(isPastingMessage, async (isPasting) => {
   if (!isPasting) return
@@ -524,7 +511,7 @@ async function deleteOrder(): Promise<void> {
             <p id="order-status-label" class="text-[15px] font-semibold text-heading">Status</p>
             <div role="radiogroup" aria-labelledby="order-status-label" class="mt-3 flex flex-wrap gap-2">
               <button
-                v-for="statusOption in orderStatuses"
+                v-for="statusOption in statusOptions"
                 :key="statusOption.value"
                 type="button"
                 role="radio"
@@ -713,22 +700,7 @@ async function deleteOrder(): Promise<void> {
               class="panel-field mt-3"
             />
 
-            <label for="order-discount" class="mt-6 block text-[15px] font-semibold text-heading">Desconto</label>
-            <div class="mt-3 flex items-center gap-2">
-              <div class="w-28 shrink-0">
-                <SegmentedControl v-model="discountTypeLabel" :options="discountTypeOptions" label="Tipo de desconto" />
-              </div>
-              <input
-                id="order-discount"
-                v-model.number="discountInput"
-                type="number"
-                min="0"
-                step="0.01"
-                inputmode="decimal"
-                placeholder="Sem desconto"
-                class="panel-field"
-              />
-            </div>
+            <DiscountField id="order-discount" v-model="draft.discount" class="mt-6" />
 
             <fieldset class="mt-6">
               <legend class="text-[15px] font-semibold text-heading">Pagamento</legend>

@@ -3,26 +3,16 @@ import { defineStore } from 'pinia'
 import type { PostgrestError } from '@supabase/supabase-js'
 import { useSupabase } from '@/composables/useSupabase'
 import { resolvePaidOn } from '@/composables/useDispatchDeadline'
+import { toDiscount, toDiscountColumns, toPayment, toPaymentColumns } from '@/composables/useOrderColumns'
 import { areAllItemsFinished } from '@/composables/useOrderSummary'
-import type { Payment } from '@/types/cart'
 import type { Database } from '@/types/database'
-import type { Discount, OrderStatus, PanelOrder, PanelOrderDraft } from '@/types/panel'
+import type { OrderStatus, PanelOrder, PanelOrderDraft } from '@/types/panel'
 
 type OrderTable = Database['public']['Tables']['orders']
 
 const orderColumns = 'id, code, customer_id, status, items, delivery_method, shipping_fee, discount_type, discount_value, payment_method, installment_count, tracking_url, notes, paid_on, pickup_on, finished_item_ids, is_stock_tracked, used_products, created_at'
 const uniqueViolationCode = '23505'
 const noMatchingRowCode = 'PGRST116'
-
-function toPayment(row: OrderTable['Row']): Payment | null {
-  if (row.payment_method === 'card' && row.installment_count) return { method: 'card', installmentCount: row.installment_count }
-  if (row.payment_method === 'pix' || row.payment_method === 'pix_without_discount') return { method: row.payment_method }
-  return null
-}
-
-function toDiscount(row: OrderTable['Row']): Discount | null {
-  return row.discount_type && row.discount_value ? { type: row.discount_type, value: row.discount_value } : null
-}
 
 function toPanelOrder(row: OrderTable['Row']): PanelOrder {
   return {
@@ -54,10 +44,8 @@ function toOrderInsert(draft: PanelOrderDraft): OrderTable['Insert'] {
     items: draft.items,
     delivery_method: draft.deliveryMethod,
     shipping_fee: draft.shippingFee,
-    discount_type: draft.discount?.type ?? null,
-    discount_value: draft.discount?.value ?? null,
-    payment_method: draft.payment?.method ?? null,
-    installment_count: draft.payment?.method === 'card' ? draft.payment.installmentCount : null,
+    ...toDiscountColumns(draft.discount),
+    ...toPaymentColumns(draft.payment),
     tracking_url: draft.trackingUrl,
     notes: draft.notes,
     paid_on: draft.paidOn,

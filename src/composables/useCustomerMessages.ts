@@ -4,19 +4,27 @@ import { calculateProductionDays, calculateSubtotal } from '@/composables/useOrd
 import { applyDiscount } from '@/composables/useDiscount'
 import { formatCurrency } from '@/composables/useCurrency'
 import { products } from '@/data/products'
-import type { DeliveryMethod, OrderStatus, PanelOrderDraft } from '@/types/panel'
+import type { ArtStatus, DeliveryMethod, OrderStatus, PanelOrderDraft } from '@/types/panel'
+
+type ArtBriefingMessageKind = 'art_without_reference' | 'art_with_reference'
+
+export type ArtMessageKind = ArtBriefingMessageKind | 'art_payment_received' | 'art_approved'
 
 export type CustomerMessageKind =
-  | 'art_without_reference'
-  | 'art_with_reference'
+  | ArtBriefingMessageKind
   | 'order_received'
   | 'payment_received'
   | 'order_shipped'
   | 'ready_for_pickup'
 
-export interface CustomerMessageOption {
-  kind: CustomerMessageKind
+export interface CustomerMessageOption<Kind extends string = CustomerMessageKind> {
+  kind: Kind
   label: string
+}
+
+interface ArtMessageContext {
+  customerName: string
+  artFee: number
 }
 
 interface CustomerMessageContext {
@@ -34,14 +42,31 @@ const customerMessageOptionsByDeliveryMethod: Record<DeliveryMethod, CustomerMes
   pickup: [...sharedMessageOptions, { kind: 'ready_for_pickup', label: 'Pronto para retirada' }],
 }
 
-const artMessageOptions: CustomerMessageOption[] = [
+const artBriefingMessageOptions: CustomerMessageOption<ArtBriefingMessageKind>[] = [
   { kind: 'art_without_reference', label: 'Arte sem referência' },
   { kind: 'art_with_reference', label: 'Arte com referência' },
 ]
 
+export const artMessageOptions: CustomerMessageOption<ArtMessageKind>[] = [
+  ...artBriefingMessageOptions,
+  { kind: 'art_payment_received', label: 'Pagamento recebido' },
+  { kind: 'art_approved', label: 'Arte aprovada' },
+]
+
+const artMessageKindByStatus: Record<ArtStatus, ArtMessageKind> = {
+  awaiting_payment: 'art_without_reference',
+  in_production: 'art_payment_received',
+  approved: 'art_approved',
+  rejected: 'art_payment_received',
+}
+
+export function findArtMessageKind(status: ArtStatus): ArtMessageKind {
+  return artMessageKindByStatus[status]
+}
+
 export function findCustomerMessageOptions(status: OrderStatus, deliveryMethod: DeliveryMethod): CustomerMessageOption[] {
   const deliveryMessageOptions = customerMessageOptionsByDeliveryMethod[deliveryMethod]
-  return status === 'awaiting_art' ? [...artMessageOptions, ...deliveryMessageOptions] : deliveryMessageOptions
+  return status === 'awaiting_art' ? [...artBriefingMessageOptions, ...deliveryMessageOptions] : deliveryMessageOptions
 }
 
 const shippingMessageKindByStatus: Partial<Record<OrderStatus, CustomerMessageKind>> = {
@@ -74,7 +99,9 @@ function buildGreeting(customerName: string): string {
 
 const customNotebookPrice = products.find((product) => product.isCustom)?.price ?? 0
 
-const artPriceLine = `Para eu criar a arte, cobro ${formatCurrency(storeConfig.customArtFee)}. Assim que você fizer o pagamento, eu inicio a criação. Você pode pedir alterações até ficar do jeitinho que imaginou e, quando aprovar, eu aplico a arte no caderno e te mando o link de compra, que sai por mais ${formatCurrency(customNotebookPrice)}. Combinado?`
+function buildArtPriceLine(artFee: number): string {
+  return `Para eu criar a arte, cobro ${formatCurrency(artFee)}. Assim que você fizer o pagamento, eu inicio a criação. Você pode pedir alterações até ficar do jeitinho que imaginou e, quando aprovar, eu aplico a arte no caderno e te mando o link de compra, que sai por mais ${formatCurrency(customNotebookPrice)}. Combinado?`
+}
 
 const artPaymentQuestionLine = 'Você prefere pagar a arte por Pix ou cartão? Assim eu já gero o link para você.'
 
@@ -82,11 +109,11 @@ function buildArtIntro(customerName: string): string {
   return `${buildGreeting(customerName)} Que alegria saber que você quer uma capa personalizada 💚`
 }
 
-function buildArtWithoutReferenceMessage({ customerName }: CustomerMessageContext): string {
+function buildArtWithoutReferenceMessage({ customerName, artFee }: ArtMessageContext): string {
   return [
     buildArtIntro(customerName),
     '',
-    artPriceLine,
+    buildArtPriceLine(artFee),
     '',
     'Para eu entender direitinho o que você imagina, me conta um pouco mais:',
     '• O tema e os elementos que você quer na capa',
@@ -98,15 +125,33 @@ function buildArtWithoutReferenceMessage({ customerName }: CustomerMessageContex
   ].join('\n')
 }
 
-function buildArtWithReferenceMessage({ customerName }: CustomerMessageContext): string {
+function buildArtWithReferenceMessage({ customerName, artFee }: ArtMessageContext): string {
   return [
     buildArtIntro(customerName),
     '',
-    artPriceLine,
+    buildArtPriceLine(artFee),
     '',
     'Recebi sua referência! Vou estudar com carinho como ela fica na capa kraft, com o meu traço feito à mão.',
     '',
     artPaymentQuestionLine,
+  ].join('\n')
+}
+
+function buildArtPaymentReceivedMessage({ customerName }: ArtMessageContext): string {
+  return [
+    `${buildGreeting(customerName)} Seu pagamento foi confirmado ✨`,
+    '',
+    'Já comecei a criar a sua arte. Assim que ela estiver pronta, te mando por aqui para você aprovar ou pedir alterações.',
+  ].join('\n')
+}
+
+function buildArtApprovedMessage({ customerName }: ArtMessageContext): string {
+  return [
+    `${buildGreeting(customerName)} Que bom que você gostou da arte 💚`,
+    '',
+    `Agora eu aplico ela no caderno e te mando o link de compra, que sai por ${formatCurrency(customNotebookPrice)}.`,
+    '',
+    'Qualquer dúvida, é só me chamar por aqui!',
   ].join('\n')
 }
 
@@ -163,8 +208,8 @@ function buildReadyForPickupMessage({ customerName }: CustomerMessageContext): s
 }
 
 const messageBuilders: Record<CustomerMessageKind, (context: CustomerMessageContext) => string> = {
-  art_without_reference: buildArtWithoutReferenceMessage,
-  art_with_reference: buildArtWithReferenceMessage,
+  art_without_reference: ({ customerName }) => buildArtWithoutReferenceMessage({ customerName, artFee: storeConfig.customArtFee }),
+  art_with_reference: ({ customerName }) => buildArtWithReferenceMessage({ customerName, artFee: storeConfig.customArtFee }),
   order_received: buildOrderReceivedMessage,
   payment_received: buildPaymentReceivedMessage,
   order_shipped: buildOrderShippedMessage,
@@ -173,4 +218,15 @@ const messageBuilders: Record<CustomerMessageKind, (context: CustomerMessageCont
 
 export function buildCustomerMessage(kind: CustomerMessageKind, context: CustomerMessageContext): string {
   return messageBuilders[kind](context)
+}
+
+const artMessageBuilders: Record<ArtMessageKind, (context: ArtMessageContext) => string> = {
+  art_without_reference: buildArtWithoutReferenceMessage,
+  art_with_reference: buildArtWithReferenceMessage,
+  art_payment_received: buildArtPaymentReceivedMessage,
+  art_approved: buildArtApprovedMessage,
+}
+
+export function buildArtMessage(kind: ArtMessageKind, context: ArtMessageContext): string {
+  return artMessageBuilders[kind](context)
 }

@@ -1,5 +1,5 @@
 import type { CartItem, PaymentMethod, ShippingAddress } from '@/types/cart'
-import type { DeliveryMethod, DiscountType, OrderStatus, StockKind, StockMovementType, UsedProduct } from '@/types/panel'
+import type { ArtStatus, DeliveryMethod, DiscountType, OrderStatus, StockKind, StockMovementType, UsedProduct } from '@/types/panel'
 
 type CustomerRow = {
   id: string
@@ -11,7 +11,17 @@ type CustomerRow = {
   created_at: string
 }
 
-type OrderRow = {
+export type DiscountColumns = {
+  discount_type: DiscountType | null
+  discount_value: number | null
+}
+
+export type PaymentColumns = {
+  payment_method: PaymentMethod | null
+  installment_count: number | null
+}
+
+type OrderRow = DiscountColumns & PaymentColumns & {
   id: string
   code: string
   customer_id: string
@@ -19,10 +29,6 @@ type OrderRow = {
   items: CartItem[]
   delivery_method: DeliveryMethod
   shipping_fee: number
-  discount_type: DiscountType | null
-  discount_value: number | null
-  payment_method: PaymentMethod | null
-  installment_count: number | null
   tracking_url: string
   notes: string
   paid_on: string | null
@@ -30,6 +36,17 @@ type OrderRow = {
   finished_item_ids: string[]
   is_stock_tracked: boolean
   used_products: UsedProduct[]
+  created_at: string
+}
+
+type ArtCreationRow = DiscountColumns & PaymentColumns & {
+  id: string
+  code: string
+  customer_id: string
+  status: ArtStatus
+  description: string
+  price: number
+  paid_on: string | null
   created_at: string
 }
 
@@ -79,6 +96,20 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'orders_customer_id_fkey'
+            columns: ['customer_id']
+            isOneToOne: false
+            referencedRelation: 'customers'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      art_creations: {
+        Row: ArtCreationRow
+        Insert: Omit<ArtCreationRow, GeneratedColumns>
+        Update: Partial<Omit<ArtCreationRow, GeneratedColumns>>
+        Relationships: [
+          {
+            foreignKeyName: 'art_creations_customer_id_fkey'
             columns: ['customer_id']
             isOneToOne: false
             referencedRelation: 'customers'

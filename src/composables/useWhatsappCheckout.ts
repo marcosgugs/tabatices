@@ -24,9 +24,9 @@ export function describeDeliveryTime(deliveryDays: number): string {
   return `até ${deliveryDays} ${deliveryDays === 1 ? 'dia útil' : 'dias úteis'} após o envio`
 }
 
-export function generateOrderCode(): string {
+export function generateOrderCode(prefix = 'TB'): string {
   const randomValues = crypto.getRandomValues(new Uint32Array(1))
-  return `TB-${randomValues[0].toString(36).toUpperCase().slice(0, 5).padStart(5, '0')}`
+  return `${prefix}-${randomValues[0].toString(36).toUpperCase().slice(0, 5).padStart(5, '0')}`
 }
 
 function describeItem(item: CartItem): string {

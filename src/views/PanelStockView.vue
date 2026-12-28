@@ -110,7 +110,7 @@ onMounted(load)
               <th scope="col" class="hidden px-4 py-3 text-right font-semibold md:table-cell">Mínimo</th>
               <th scope="col" class="hidden px-4 py-3 text-right font-semibold md:table-cell">Custo médio</th>
               <th scope="col" class="py-3 pl-4 text-right font-semibold">Estoque</th>
-              <th scope="col" class="hidden py-3 pl-6 md:table-cell"><span class="sr-only">Ações</span></th>
+              <th scope="col" class="py-3 pl-4 md:pl-6"><span class="sr-only">Ações</span></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-hairline border-t border-hairline">
@@ -132,9 +132,9 @@ onMounted(load)
               <td class="py-3 pl-4 text-right text-lg font-bold tabular-nums" :class="stockItem.statusLabel ? 'text-negative' : 'text-heading'">
                 {{ stockItem.product.quantity }}
               </td>
-              <td class="hidden py-3 pl-6 text-right md:table-cell">
-                <RouterLink :to="{ name: 'panel-stock-product', params: { id: stockItem.product.id } }" class="panel-link text-sm whitespace-nowrap">
-                  Entrada e edição<span class="sr-only"> de {{ stockItem.product.name }}</span>
+              <td class="w-px py-3 pl-4 text-right md:pl-6">
+                <RouterLink :to="{ name: 'panel-stock-movements', params: { id: stockItem.product.id } }" class="panel-button-quiet px-3 py-2 text-sm">
+                  Movimentação<span class="sr-only"> de {{ stockItem.product.name }}</span>
                 </RouterLink>
               </td>
             </tr>

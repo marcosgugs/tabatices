@@ -60,6 +60,7 @@ export interface StockKindOption {
   value: StockKind
   label: string
   hint: string
+  icon: PanelIconName
 }
 
 export interface StockProduct {
@@ -105,5 +106,28 @@ export interface UsedProduct {
   quantity: number
   unitCost: number | null
 }
+
+export type ArtStatus = 'awaiting_payment' | 'in_production' | 'approved' | 'rejected'
+
+export interface ArtStatusOption {
+  value: ArtStatus
+  label: string
+  dotClass: string
+}
+
+export interface ArtCreation {
+  id: string
+  code: string
+  customerId: string
+  status: ArtStatus
+  description: string
+  price: number
+  discount: Discount | null
+  payment: Payment | null
+  paidOn: string | null
+  createdAt: string
+}
+
+export type ArtCreationDraft = Omit<ArtCreation, 'id' | 'createdAt'>
 
 export type PanelOrderDraft = Omit<PanelOrder, 'id' | 'isStockTracked' | 'createdAt'>

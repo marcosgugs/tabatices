@@ -1,17 +1,27 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
+import { useArtsStore } from '@/stores/arts'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
+import { findArtStatus } from '@/data/artStatuses'
+import { findOrderStatus } from '@/data/orderStatuses'
+import { calculateArtTotal, describeArtCount } from '@/composables/useArtSummary'
 import { formatCep, onlyDigits, useDeliveryLookup } from '@/composables/useDeliveryLookup'
 import { formatPhone, isValidPhone } from '@/composables/usePhone'
 import { formatCpf, isValidCpf } from '@/composables/useCpf'
 import { formatCurrency } from '@/composables/useCurrency'
-import { calculateTotal, formatOrderDate } from '@/composables/useOrderSummary'
+import { calculateTotal, describeOrderCount, formatOrderDate } from '@/composables/useOrderSummary'
 import OrderStatusBadge from '@/components/OrderStatusBadge.vue'
 import type { ShippingAddress } from '@/types/cart'
 import type { CustomerDraft } from '@/types/panel'
+
+interface ReturnTarget {
+  routeName: string
+  label: string
+  receivesCustomer: boolean
+}
 
 const cepLength = 8
 
@@ -20,15 +30,20 @@ const router = useRouter()
 const customersStore = useCustomersStore()
 const panelOrdersStore = usePanelOrdersStore()
 const { orders } = storeToRefs(panelOrdersStore)
+const { arts } = storeToRefs(useArtsStore())
 const { address: foundAddress, isLoading: isLookingUpCep, errorMessage: cepErrorMessage, lookup } = useDeliveryLookup()
 
 const isEditing = route.name === 'panel-customer'
 const editedCustomer = isEditing ? customersStore.findCustomer(String(route.params.id)) : undefined
 const isCustomerMissing = isEditing && !editedCustomer
-const returnsToNewOrder = route.query.pedido === 'novo'
-const backLink: { to: RouteLocationRaw; label: string } = returnsToNewOrder
-  ? { to: { name: 'panel-order-new' }, label: '← Novo pedido' }
-  : { to: { name: 'panel-customers' }, label: '← Clientes' }
+
+function findReturnTarget(): ReturnTarget {
+  if (route.query.pedido === 'novo') return { routeName: 'panel-order-new', label: '← Novo pedido', receivesCustomer: true }
+  if (route.query.arte === 'nova') return { routeName: 'panel-art-new', label: '← Nova arte', receivesCustomer: true }
+  return { routeName: 'panel-customers', label: '← Clientes', receivesCustomer: false }
+}
+
+const returnTarget = findReturnTarget()
 
 const name = ref(editedCustomer?.name ?? '')
 const whatsapp = ref(formatPhone(editedCustomer?.whatsapp ?? ''))
@@ -52,12 +67,13 @@ const customerOrders = computed(() =>
   editedCustomer ? orders.value.filter((order) => order.customerId === editedCustomer.id) : [],
 )
 
+const customerArts = computed(() => (editedCustomer ? arts.value.filter((art) => art.customerId === editedCustomer.id) : []))
+
 const deletionBlocker = computed(() => {
   const orderCount = customerOrders.value.length
-  if (orderCount === 0) return ''
-  return orderCount === 1
-    ? 'Tem 1 pedido vinculado. Exclua o pedido antes de excluir o cadastro.'
-    : `Tem ${orderCount} pedidos vinculados. Exclua os pedidos antes de excluir o cadastro.`
+  const artCount = customerArts.value.length
+  const linkedRecords = [orderCount ? describeOrderCount(orderCount) : '', artCount ? describeArtCount(artCount) : ''].filter(Boolean)
+  return linkedRecords.length ? `O cadastro tem ${linkedRecords.join(' e ')}. Exclua antes de excluir o cliente.` : ''
 })
 
 const pendingRequirement = computed(() => {
@@ -124,7 +140,7 @@ async function save(): Promise<void> {
     }
 
     const customer = await customersStore.createCustomer(customerDraft)
-    router.push(returnsToNewOrder ? { name: 'panel-order-new', query: { cliente: customer.id } } : { name: 'panel-customers' })
+    router.push({ name: returnTarget.routeName, query: returnTarget.receivesCustomer ? { cliente: customer.id } : undefined })
   } catch (error) {
     saveErrorMessage.value = (error as Error).message
   } finally {
@@ -157,7 +173,7 @@ async function deleteCustomer(): Promise<void> {
   </div>
 
   <div v-else>
-    <RouterLink :to="backLink.to" class="panel-link text-sm">{{ backLink.label }}</RouterLink>
+    <RouterLink :to="{ name: returnTarget.routeName }" class="panel-link text-sm">{{ returnTarget.label }}</RouterLink>
     <h1 class="mt-3 text-[30px] leading-tight font-extrabold tracking-tight sm:text-[34px]">{{ editedCustomer ? editedCustomer.name : 'Novo cliente' }}</h1>
 
     <div class="mt-10 grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
@@ -292,11 +308,34 @@ async function deleteCustomer(): Promise<void> {
                     <span>{{ formatCurrency(calculateTotal(order)) }}</span>
                   </span>
                 </span>
-                <OrderStatusBadge :status="order.status" />
+                <OrderStatusBadge :option="findOrderStatus(order.status)" />
               </RouterLink>
             </li>
           </ul>
           <p v-else class="mt-4 text-sm text-subtle">Nenhum pedido ainda.</p>
+        </div>
+
+        <div class="mt-4 rounded-3xl bg-surface p-6 shadow-card sm:p-8">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-xl font-semibold tracking-tight text-heading">Artes</h2>
+            <RouterLink :to="{ name: 'panel-art-new', query: { cliente: editedCustomer.id } }" class="panel-link text-sm">Nova arte</RouterLink>
+          </div>
+
+          <ul v-if="customerArts.length" class="mt-4 divide-y divide-hairline">
+            <li v-for="art in customerArts" :key="art.id">
+              <RouterLink :to="{ name: 'panel-art', params: { code: art.code } }" class="group flex items-center justify-between gap-3 py-3">
+                <span class="min-w-0">
+                  <span class="block text-[15px] font-semibold text-heading transition-colors group-hover:text-primary">{{ art.code }}</span>
+                  <span class="flex flex-wrap gap-x-4 text-sm text-subtle">
+                    <span>{{ formatOrderDate(art.createdAt) }}</span>
+                    <span>{{ formatCurrency(calculateArtTotal(art)) }}</span>
+                  </span>
+                </span>
+                <OrderStatusBadge :option="findArtStatus(art.status)" />
+              </RouterLink>
+            </li>
+          </ul>
+          <p v-else class="mt-4 text-sm text-subtle">Nenhuma arte ainda.</p>
         </div>
       </aside>
     </div>

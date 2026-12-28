@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useCustomersStore } from '@/stores/customers'
 import { usePanelOrdersStore } from '@/stores/panelOrders'
-import { findNextStatus, orderStatuses } from '@/data/orderStatuses'
+import { findNextStatus, findOrderStatus, listAvailableStatuses } from '@/data/orderStatuses'
 import { formatCurrency } from '@/composables/useCurrency'
 import { calculateProfit, calculateTotal, countNotebooks, describeNotebookCount, describeOrderCount, formatOrderDate } from '@/composables/useOrderSummary'
 import { publicAsset } from '@/composables/usePublicAsset'
@@ -60,7 +60,7 @@ const searchedOrders = computed<OrderListItem[]>(() =>
 
 const statusFilters = computed<StatusFilterOption[]>(() => [
   { value: 'all', label: 'Todos', count: searchedOrders.value.length },
-  ...orderStatuses.map((statusOption) => ({
+  ...listAvailableStatuses(orders.value.map((order) => order.status)).map((statusOption) => ({
     value: statusOption.value,
     label: statusOption.label,
     count: searchedOrders.value.filter((listItem) => listItem.order.status === statusOption.value).length,
@@ -173,7 +173,7 @@ async function toggleItemFinished(order: PanelOrder, itemId: string, event: Even
           <RouterLink :to="{ name: 'panel-order', params: { code: listItem.order.code } }" class="group block">
             <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span class="text-[15px] font-semibold text-heading transition-colors group-hover:text-primary">{{ listItem.order.code }}</span>
-              <OrderStatusBadge :status="listItem.order.status" />
+              <OrderStatusBadge :option="findOrderStatus(listItem.order.status)" />
             </span>
             <span class="mt-1 block text-[15px] text-heading">{{ listItem.customerName }}</span>
             <span class="mt-1 flex flex-wrap gap-x-4 text-sm text-subtle">
